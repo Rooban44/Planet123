@@ -211,11 +211,11 @@ export class UIManager {
     this.aimHint.classList.toggle('hidden', !visible);
   }
 
-  updateHUD(levelIndex, totalLevels, levelName, shots, collectedStars) {
+  updateHUD(levelIndex, totalLevels, levelName, shots, collectedStars, totalStars = 3) {
     this.hudLevel.textContent = `${levelIndex + 1} / ${totalLevels}`;
     this.hudLevelName.textContent = levelName;
     this.hudShots.textContent = String(shots);
-    this.hudStars.textContent = `${collectedStars} / 3`;
+    this.hudStars.textContent = `${collectedStars} / ${totalStars}`;
   }
 
   hideAllOverlays() {

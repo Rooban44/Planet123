@@ -149,7 +149,8 @@ class Game {
           LEVELS.length,
           this.level.name,
           this.shots,
-          this.collectedStars
+          this.collectedStars,
+          this.stars.length
         );
         this.sound.launch();
       }
@@ -223,7 +224,8 @@ class Game {
       LEVELS.length,
       this.level.name,
       this.shots,
-      this.collectedStars
+      this.collectedStars,
+      this.stars.length
     );
   }
 
@@ -286,10 +288,15 @@ class Game {
           LEVELS.length,
           this.level.name,
           this.shots,
-          this.collectedStars
+          this.collectedStars,
+          this.stars.length
         );
 
         if (this.level.completeOnBeacon) {
+          this._winLevel(3);
+          return;
+        }
+        if (this.level.completeOnAllBeacons && this.collectedStars >= this.stars.length) {
           this._winLevel(3);
           return;
         }

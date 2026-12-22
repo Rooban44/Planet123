@@ -60,7 +60,8 @@ class Game {
 
     this.currentLevelIndex = 0;
     this.level = null;
-    this.state = 'MENU'; // MENU | AIMING | FLYING | WON | LOST
+    this.state = 'MENU'; // MENU | READY | AIMING | FLYING | PAUSED | WON | LOST
+    this.stateBeforePause = null;
     this.shots = 0;
     this.collectedStars = 0;
     this.stars = [];
@@ -117,10 +118,11 @@ class Game {
 
   _bindInput() {
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (this.state !== 'AIMING') return;
+      if (this.state !== 'READY' && this.state !== 'AIMING') return;
       const pos = this._toLogicalCoords(e.clientX, e.clientY);
       const dist = Math.hypot(pos.x - this.probe.x, pos.y - this.probe.y);
       if (dist <= 95) {
+        this.state = 'AIMING';
         this.isDragging = true;
         this.dragPos = pos;
         this.canvas.setPointerCapture(e.pointerId);
@@ -169,6 +171,10 @@ class Game {
         );
         this.sound.launch();
         this.sound.startEngine();
+      } else {
+        this.state = 'READY';
+        this.currentPowerPct = null;
+        this._syncHUD();
       }
     };
 
@@ -178,21 +184,34 @@ class Game {
     window.addEventListener('keydown', (e) => {
       if ((e.key === 'r' || e.key === 'R') && this.state !== 'MENU') {
         this.loadLevel(this.currentLevelIndex);
-      } else if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (this.state === 'AIMING' || this.state === 'FLYING')) {
+      } else if (
+        (e.key === 'p' || e.key === 'P' || e.key === 'Escape') &&
+        (this.state === 'READY' || this.state === 'AIMING' || this.state === 'FLYING' || this.state === 'PAUSED')
+      ) {
         this.togglePause();
       }
     });
   }
 
   togglePause() {
-    if (this.state !== 'AIMING' && this.state !== 'FLYING') return;
-    this.paused = !this.paused;
-    this.ui.showPause(this.paused);
-    if (this.paused) {
-      this.sound.stopEngine();
-    } else if (this.state === 'FLYING') {
-      this.sound.startEngine();
+    if (this.state === 'PAUSED') {
+      this.paused = false;
+      this.state = this.stateBeforePause || 'READY';
+      this.stateBeforePause = null;
+      this.ui.showPause(false);
+      if (this.state === 'FLYING') {
+        this.sound.startEngine();
+      }
+      return;
     }
+
+    if (this.state !== 'READY' && this.state !== 'AIMING' && this.state !== 'FLYING') return;
+    this.stateBeforePause = this.state;
+    this.state = 'PAUSED';
+    this.paused = true;
+    this.isDragging = false;
+    this.ui.showPause(true);
+    this.sound.stopEngine();
   }
 
   _syncHUD() {
@@ -236,7 +255,8 @@ class Game {
     this.currentLevelIndex = safeIndex;
     this.level = LEVELS[safeIndex];
 
-    this.state = 'AIMING';
+    this.state = 'READY';
+    this.stateBeforePause = null;
     this.paused = false;
     this.timeLeft = 60;
     this.currentPowerPct = null;
@@ -290,11 +310,11 @@ class Game {
   }
 
   _update(dt) {
-    if (this.paused) return;
+    if (this.paused || this.state === 'PAUSED') return;
     this.elapsedTime += dt;
     this.particles.update(dt);
 
-    if (this.state === 'AIMING' || this.state === 'FLYING') {
+    if (this.state === 'READY' || this.state === 'AIMING' || this.state === 'FLYING') {
       this.timeLeft = Math.max(0, this.timeLeft - dt);
       this._syncHUD();
       if (this.timeLeft <= 0) {

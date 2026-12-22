@@ -43,9 +43,20 @@ class Game {
       onToggleTrajectory: (enabled) => {
         this.showTrajectory = enabled;
       },
+      onTogglePause: () => this.togglePause(),
+      onReturnToMenu: () => {
+        this.state = 'MENU';
+        this.paused = false;
+        this.sound.stopEngine();
+        this.sound.startMusic('menu');
+      },
     });
 
     this.showTrajectory = true;
+    this.paused = false;
+    this.score = 0;
+    this.timeLeft = 60;
+    this.currentPowerPct = null;
 
     this.currentLevelIndex = 0;
     this.level = null;
@@ -138,6 +149,7 @@ class Game {
         this.probe.vy = vy;
         this.probe.angle = Math.atan2(vy, vx);
         this.shots += 1;
+        this.currentPowerPct = null;
         this.state = 'FLYING';
         this.particles.emitLaunchBurst(this.probe.x, this.probe.y, this.probe.angle);
         if (this.level.isTutorial) {
@@ -166,12 +178,41 @@ class Game {
     window.addEventListener('keydown', (e) => {
       if ((e.key === 'r' || e.key === 'R') && this.state !== 'MENU') {
         this.loadLevel(this.currentLevelIndex);
+      } else if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (this.state === 'AIMING' || this.state === 'FLYING')) {
+        this.togglePause();
       }
     });
   }
 
+  togglePause() {
+    if (this.state !== 'AIMING' && this.state !== 'FLYING') return;
+    this.paused = !this.paused;
+    this.ui.showPause(this.paused);
+    if (this.paused) {
+      this.sound.stopEngine();
+    } else if (this.state === 'FLYING') {
+      this.sound.startEngine();
+    }
+  }
+
+  _syncHUD() {
+    this.ui.updateHUD(
+      this.currentLevelIndex,
+      LEVELS.length,
+      this.level.name,
+      this.shots,
+      this.collectedStars,
+      this.stars.length,
+      this.score,
+      this.timeLeft,
+      this.currentPowerPct
+    );
+  }
+
   _updateAimPreview() {
     const vel = computeSlingshotVelocity(this.probe, this.dragPos);
+    this.currentPowerPct = Math.round(vel.powerRatio * 100);
+    this._syncHUD();
     if (vel.powerRatio > 0.06) {
       this.probe.angle = Math.atan2(vel.vy, vel.vx);
       const prediction = predictTrajectory(
@@ -196,6 +237,10 @@ class Game {
     this.level = LEVELS[safeIndex];
 
     this.state = 'AIMING';
+    this.paused = false;
+    this.timeLeft = 60;
+    this.currentPowerPct = null;
+    this.ui.showPause(false);
     this.sound.stopEngine();
     this.sound.startMusic('game');
     this.shots = 0;
@@ -245,8 +290,18 @@ class Game {
   }
 
   _update(dt) {
+    if (this.paused) return;
     this.elapsedTime += dt;
     this.particles.update(dt);
+
+    if (this.state === 'AIMING' || this.state === 'FLYING') {
+      this.timeLeft = Math.max(0, this.timeLeft - dt);
+      this._syncHUD();
+      if (this.timeLeft <= 0) {
+        this._failLevel('Mission timer expired!');
+        return;
+      }
+    }
 
     // Update beacon & impact animations
     for (let i = this.beaconAnims.length - 1; i >= 0; i--) {
@@ -325,6 +380,7 @@ class Game {
       if (!star.collected && checkCircleCollision(this.probe, PROBE_RADIUS, star, STAR_RADIUS)) {
         star.collected = true;
         this.collectedStars += 1;
+        this.score += 250;
         this.beaconAnims.push({ x: star.x, y: star.y, life: 0.45, maxLife: 0.45 });
         this.particles.emitBurst(star.x, star.y, 24, '#ffd166', 165);
         this.sound.star();
@@ -414,6 +470,10 @@ class Game {
 
   _winLevel(starsEarned) {
     this.state = 'WON';
+    const timeBonus = Math.round(this.timeLeft * 15);
+    const attemptBonus = Math.max(0, 500 - (this.shots - 1) * 150);
+    this.score += timeBonus + attemptBonus;
+    this._syncHUD();
     this.sound.stopEngine();
     this.ui.showAimHint(false);
     this.particles.emitVictory(this.probe.x, this.probe.y);
@@ -423,7 +483,7 @@ class Game {
       won: true,
       stars: starsEarned,
       hasNext: this.currentLevelIndex < LEVELS.length - 1,
-      reason: this.level.description,
+      reason: `${this.level.description} (+${timeBonus} time, +${attemptBonus} efficiency)`,
     });
   }
 

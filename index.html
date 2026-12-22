@@ -25,14 +25,27 @@
 
       <div class="hud-group">
         <div class="hud-pill">
-          <span class="hud-label">LAUNCHES</span>
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">TIME</span>
+          <span id="hud-timer" class="hud-value">60s</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">POWER</span>
+          <span id="hud-power" class="hud-value">--</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">ATTEMPTS</span>
           <span id="hud-shots" class="hud-value">0</span>
         </div>
         <div class="hud-pill">
-          <span class="hud-label">STARS</span>
+          <span class="hud-label">BEACONS</span>
           <span id="hud-stars" class="hud-value">0 / 3</span>
         </div>
-        <button id="btn-reset" class="hud-btn" title="Reset Level (R)">↺ Reset</button>
+        <button id="btn-pause" class="hud-btn" title="Pause (P)">⏸ Pause</button>
+        <button id="btn-reset" class="hud-btn" title="Restart Sector (R)">↺ Restart</button>
         <button id="btn-levels" class="hud-btn" title="Select Sector">☰ Sectors</button>
         <button id="btn-sound" class="hud-btn" title="Toggle Sound">🔊</button>
       </div>
@@ -132,6 +145,20 @@
             <span>Saved Progress</span>
             <button id="btn-clear-progress" class="btn-danger-ghost btn-sm">Reset Stars</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="modal-card">
+        <div class="badge">MISSION PAUSED</div>
+        <h2>Flight Suspended</h2>
+        <p class="modal-desc">Take a breather or adjust your trajectory strategy.</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="btn-primary">▶ Resume</button>
+          <button id="btn-pause-restart" class="btn-secondary">↺ Restart</button>
+          <button id="btn-pause-menu" class="btn-secondary">☰ Main Menu</button>
         </div>
       </div>
     </div>

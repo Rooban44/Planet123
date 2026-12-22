@@ -180,6 +180,9 @@ export class UIManager {
     this.aimHint = document.getElementById('aim-hint');
     this.hudLevel = document.getElementById('hud-level');
     this.hudLevelName = document.getElementById('hud-level-name');
+    this.hudScore = document.getElementById('hud-score');
+    this.hudTimer = document.getElementById('hud-timer');
+    this.hudPower = document.getElementById('hud-power');
     this.hudShots = document.getElementById('hud-shots');
     this.hudStars = document.getElementById('hud-stars');
 
@@ -189,6 +192,7 @@ export class UIManager {
     this.resultOverlay = document.getElementById('result-overlay');
     this.howToPlayOverlay = document.getElementById('how-to-play-overlay');
     this.settingsOverlay = document.getElementById('settings-overlay');
+    this.pauseOverlay = document.getElementById('pause-overlay');
     this.exitOverlay = document.getElementById('exit-overlay');
 
     this.settingSound = document.getElementById('setting-sound');
@@ -247,6 +251,27 @@ export class UIManager {
 
     document.getElementById('btn-reset').addEventListener('click', () => {
       this.callbacks.onResetLevel();
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      this.callbacks.onTogglePause();
+    });
+
+    document.getElementById('btn-resume').addEventListener('click', () => {
+      this.callbacks.onTogglePause();
+    });
+
+    document.getElementById('btn-pause-restart').addEventListener('click', () => {
+      this.pauseOverlay.classList.add('hidden');
+      this.callbacks.onResetLevel();
+    });
+
+    document.getElementById('btn-pause-menu').addEventListener('click', () => {
+      this.hideAllOverlays();
+      this.showHUD(false);
+      this.showAimHint(false);
+      this.menuOverlay.classList.remove('hidden');
+      this.callbacks.onReturnToMenu();
     });
 
     document.getElementById('btn-retry-level').addEventListener('click', () => {
@@ -325,11 +350,28 @@ export class UIManager {
     this.aimHint.classList.toggle('hidden', !visible);
   }
 
-  updateHUD(levelIndex, totalLevels, levelName, shots, collectedStars, totalStars = 3) {
+  updateHUD(
+    levelIndex,
+    totalLevels,
+    levelName,
+    shots,
+    collectedStars,
+    totalStars = 3,
+    score = 0,
+    timeLeft = 60,
+    powerPct = null
+  ) {
     this.hudLevel.textContent = `${levelIndex + 1} / ${totalLevels}`;
     this.hudLevelName.textContent = levelName;
+    this.hudScore.textContent = String(score);
+    this.hudTimer.textContent = `${Math.ceil(Math.max(0, timeLeft))}s`;
+    this.hudPower.textContent = powerPct !== null ? `${powerPct}%` : '--';
     this.hudShots.textContent = String(shots);
     this.hudStars.textContent = `${collectedStars} / ${totalStars}`;
+  }
+
+  showPause(visible) {
+    this.pauseOverlay.classList.toggle('hidden', !visible);
   }
 
   hideAllOverlays() {
@@ -338,6 +380,7 @@ export class UIManager {
     this.resultOverlay.classList.add('hidden');
     this.howToPlayOverlay.classList.add('hidden');
     this.settingsOverlay.classList.add('hidden');
+    this.pauseOverlay.classList.add('hidden');
     this.exitOverlay.classList.add('hidden');
   }
 

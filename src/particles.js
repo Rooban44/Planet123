@@ -198,8 +198,16 @@ export class CosmicEnvironment {
 }
 
 export class ParticleSystem {
-  constructor() {
+  constructor(maxParticles = 320) {
     this.particles = [];
+    this.maxParticles = maxParticles;
+  }
+
+  _push(p) {
+    if (this.particles.length >= this.maxParticles) {
+      this.particles.shift();
+    }
+    this.particles.push(p);
   }
 
   clear() {
@@ -207,7 +215,7 @@ export class ParticleSystem {
   }
 
   emitTrail(x, y, vx, vy, color = '#4cc9f0') {
-    this.particles.push({
+    this._push({
       x: x + (Math.random() - 0.5) * 4,
       y: y + (Math.random() - 0.5) * 4,
       vx: -vx * 0.12 + (Math.random() - 0.5) * 24,
@@ -219,12 +227,68 @@ export class ParticleSystem {
     });
   }
 
+  emitLaunchBurst(x, y, angle) {
+    const backAngle = angle + Math.PI;
+    for (let i = 0; i < 20; i++) {
+      const spread = backAngle + (Math.random() - 0.5) * 0.9;
+      const speed = 90 + Math.random() * 140;
+      const life = 0.35 + Math.random() * 0.3;
+      this._push({
+        x,
+        y,
+        vx: Math.cos(spread) * speed,
+        vy: Math.sin(spread) * speed,
+        life,
+        maxLife: life,
+        radius: Math.random() * 2.8 + 1.5,
+        color: i % 2 === 0 ? '#4cc9f0' : '#ffffff',
+      });
+    }
+  }
+
+  emitSparks(x, y, count = 26, color = '#ff4d6d') {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 120 + Math.random() * 220;
+      const life = 0.35 + Math.random() * 0.4;
+      this._push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life,
+        maxLife: life,
+        radius: Math.random() * 2.2 + 1.0,
+        color: i % 3 === 0 ? '#ffd166' : color,
+      });
+    }
+  }
+
+  emitVictory(x, y) {
+    const palette = ['#4cc9f0', '#ffd166', '#f72585', '#06d6a0', '#ffffff'];
+    for (let i = 0; i < 42; i++) {
+      const angle = (Math.PI * 2 * i) / 42 + Math.random() * 0.25;
+      const speed = 80 + Math.random() * 210;
+      const life = 0.65 + Math.random() * 0.55;
+      this._push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life,
+        maxLife: life,
+        radius: Math.random() * 3.2 + 1.6,
+        color: palette[i % palette.length],
+      });
+    }
+  }
+
   emitBurst(x, y, count = 24, color = '#ffd166', speed = 170) {
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
       const mag = (0.35 + Math.random() * 0.65) * speed;
       const life = 0.45 + Math.random() * 0.45;
-      this.particles.push({
+      this._push({
         x,
         y,
         vx: Math.cos(angle) * mag,
@@ -253,6 +317,8 @@ export class ParticleSystem {
   }
 
   render(ctx) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     for (const p of this.particles) {
       const ratio = Math.max(0, p.life / p.maxLife);
       ctx.globalAlpha = ratio;
@@ -261,6 +327,6 @@ export class ParticleSystem {
       ctx.arc(p.x, p.y, p.radius * ratio, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 }

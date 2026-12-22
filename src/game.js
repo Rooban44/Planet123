@@ -137,6 +137,7 @@ class Game {
         this.probe.angle = Math.atan2(vy, vx);
         this.shots += 1;
         this.state = 'FLYING';
+        this.particles.emitLaunchBurst(this.probe.x, this.probe.y, this.probe.angle);
         if (this.level.isTutorial) {
           this.ui.aimHint.textContent =
             'Step 2/2: Watch the planet’s gravity curve your path toward the Orbital Beacon!';
@@ -409,6 +410,7 @@ class Game {
   _winLevel(starsEarned) {
     this.state = 'WON';
     this.ui.showAimHint(false);
+    this.particles.emitVictory(this.probe.x, this.probe.y);
     this.sound.win();
     this.ui.saveLevelStars(this.level.id, starsEarned);
     this.ui.showResult({
@@ -424,7 +426,7 @@ class Game {
     this.ui.showAimHint(false);
     this.shakeTime = 0.35;
     this.impactAnims.push({ x: this.probe.x, y: this.probe.y, life: 0.5, maxLife: 0.5 });
-    this.particles.emitBurst(this.probe.x, this.probe.y, 32, '#ff4d6d', 210);
+    this.particles.emitSparks(this.probe.x, this.probe.y, 30, '#ff4d6d');
     this.sound.crash();
     this.ui.showResult({
       won: false,
@@ -570,6 +572,11 @@ class Game {
       grad.addColorStop(1, '#080c1c');
       ctx.fillStyle = grad;
       ctx.fill();
+
+      // Atmospheric rim glow
+      ctx.strokeStyle = body.glow;
+      ctx.lineWidth = 3;
+      ctx.stroke();
     }
     ctx.restore();
 

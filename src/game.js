@@ -10,6 +10,7 @@ import {
   checkCircleCollision,
   computeSlingshotVelocity,
   predictTrajectory,
+  getInfluenceRadius,
 } from './physics.js';
 import { CosmicEnvironment, ParticleSystem } from './particles.js';
 import { LEVELS } from './levels.js';
@@ -347,15 +348,26 @@ class Game {
   }
 
   _renderBody(ctx, body) {
-    // Gravity well aura
-    const auraRadius = body.radius * (body.isBlackHole ? 3.2 : 2.3);
-    const aura = ctx.createRadialGradient(body.x, body.y, body.radius * 0.8, body.x, body.y, auraRadius);
+    // Glowing gravitational influence zone
+    const auraRadius = getInfluenceRadius(body);
+    const aura = ctx.createRadialGradient(body.x, body.y, body.radius * 0.85, body.x, body.y, auraRadius);
     aura.addColorStop(0, body.glow);
     aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
     ctx.arc(body.x, body.y, auraRadius, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle influence boundary ring
+    ctx.save();
+    ctx.strokeStyle = body.glow;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.arc(body.x, body.y, auraRadius * 0.92, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
     // Planet body
     ctx.save();

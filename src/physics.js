@@ -36,7 +36,19 @@ export function computeGravityAcceleration(pos, bodies) {
 }
 
 /**
- * Advances the probe's position and velocity using sub-stepped integration.
+ * Computes the visual & effective gravitational influence radius for a body.
+ * Scales with both physical radius and mass.
+ * @param {{ radius: number, mass: number, isBlackHole?: boolean }} body
+ * @returns {number}
+ */
+export function getInfluenceRadius(body) {
+  const massFactor = Math.sqrt(Math.max(10, body.mass || 40)) * 18;
+  return Math.max(body.radius * 2.1, body.radius + massFactor);
+}
+
+/**
+ * Advances the probe's position and velocity using sub-stepped Velocity Verlet
+ * integration for stable orbital curves and energy conservation.
  * @param {{ x: number, y: number, vx: number, vy: number }} probe
  * @param {Array} bodies
  * @param {number} dt
@@ -44,13 +56,16 @@ export function computeGravityAcceleration(pos, bodies) {
  */
 export function stepProbe(probe, bodies, dt, subSteps = 4) {
   const subDt = dt / subSteps;
+  const halfDtSq = 0.5 * subDt * subDt;
 
   for (let i = 0; i < subSteps; i++) {
-    const { ax, ay } = computeGravityAcceleration(probe, bodies);
-    probe.vx += ax * subDt;
-    probe.vy += ay * subDt;
-    probe.x += probe.vx * subDt;
-    probe.y += probe.vy * subDt;
+    const a1 = computeGravityAcceleration(probe, bodies);
+    probe.x += probe.vx * subDt + a1.ax * halfDtSq;
+    probe.y += probe.vy * subDt + a1.ay * halfDtSq;
+
+    const a2 = computeGravityAcceleration(probe, bodies);
+    probe.vx += 0.5 * (a1.ax + a2.ax) * subDt;
+    probe.vy += 0.5 * (a1.ay + a2.ay) * subDt;
   }
 }
 

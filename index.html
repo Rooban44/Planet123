@@ -45,17 +45,99 @@
 
     <!-- Main Menu Overlay -->
     <div id="menu-overlay" class="overlay">
-      <div class="modal-card">
-        <div class="badge">HTML5 CANVAS • GRAVITY PUZZLE</div>
-        <h1 class="game-title">Planetary Slingshot</h1>
+      <div class="modal-card menu-card">
+        <div class="badge">DEEP SPACE GRAVITY SIMULATOR</div>
+        <h1 class="game-title animated-title">Planetary Slingshot</h1>
         <p class="game-subtitle">Cosmic Journey</p>
         <p class="modal-desc">
-          Launch your probe across deep space using planetary gravity wells.
-          Curve around massive worlds, dodge hazards, collect cosmic stars, and enter the Warp Gate.
+          Harness planetary gravity wells, thread asteroid belts, and sling your probe into the Warp Gate.
+        </p>
+        <nav class="menu-nav" aria-label="Main Menu">
+          <button id="btn-play" class="btn-primary menu-btn">
+            <span class="btn-icon-left">▶</span> Play
+          </button>
+          <button id="btn-menu-levels" class="btn-secondary menu-btn">
+            <span class="btn-icon-left">☰</span> Level Selection
+          </button>
+          <button id="btn-how-to-play" class="btn-secondary menu-btn">
+            <span class="btn-icon-left">?</span> How to Play
+          </button>
+          <button id="btn-settings" class="btn-secondary menu-btn">
+            <span class="btn-icon-left">⚙</span> Settings
+          </button>
+          <button id="btn-exit" class="btn-danger-ghost menu-btn">
+            <span class="btn-icon-left">⏻</span> Exit
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- How to Play Overlay -->
+    <div id="how-to-play-overlay" class="overlay hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <h2>How to Play</h2>
+          <button id="btn-close-how-to-play" class="btn-icon">✕</button>
+        </div>
+        <div class="guide-grid">
+          <div class="guide-item">
+            <div class="guide-step">01</div>
+            <h3>Aim &amp; Slingshot</h3>
+            <p>Click or touch near your probe and drag backward to set launch angle and power. Release to fire.</p>
+          </div>
+          <div class="guide-item">
+            <div class="guide-step">02</div>
+            <h3>Ride Gravity Wells</h3>
+            <p>Planets and black holes bend your trajectory. Use their pull to curve around obstacles.</p>
+          </div>
+          <div class="guide-item">
+            <div class="guide-step">03</div>
+            <h3>Collect &amp; Warp</h3>
+            <p>Gather up to 3 cosmic stars per sector, dodge asteroid hazards, and enter the glowing Warp Gate.</p>
+          </div>
+          <div class="guide-item">
+            <div class="guide-step">04</div>
+            <h3>Quick Controls</h3>
+            <p>Press <strong>R</strong> anytime to reset the current sector, or use the top HUD to switch sectors.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Overlay -->
+    <div id="settings-overlay" class="overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>Settings</h2>
+          <button id="btn-close-settings" class="btn-icon">✕</button>
+        </div>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Sound Effects</span>
+            <input type="checkbox" id="setting-sound" checked />
+          </label>
+          <label class="setting-row">
+            <span>Trajectory Preview</span>
+            <input type="checkbox" id="setting-trajectory" checked />
+          </label>
+          <div class="setting-row">
+            <span>Saved Progress</span>
+            <button id="btn-clear-progress" class="btn-danger-ghost btn-sm">Reset Stars</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Exit Overlay -->
+    <div id="exit-overlay" class="overlay hidden">
+      <div class="modal-card">
+        <div class="badge">SESSION STANDBY</div>
+        <h2>Mission Paused</h2>
+        <p class="modal-desc">
+          Your cosmic journey is saved. You can close this tab or return to the command deck.
         </p>
         <div class="modal-actions">
-          <button id="btn-play" class="btn-primary">Launch Journey</button>
-          <button id="btn-menu-levels" class="btn-secondary">Select Sector</button>
+          <button id="btn-return-menu" class="btn-primary">Return to Menu</button>
         </div>
       </div>
     </div>

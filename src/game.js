@@ -35,7 +35,12 @@ class Game {
       onSelectLevel: (idx) => this.loadLevel(idx),
       onRequestLevelsList: () => this.ui.renderLevelSelect(LEVELS),
       onToggleSound: () => this.sound.toggleMute(),
+      onToggleTrajectory: (enabled) => {
+        this.showTrajectory = enabled;
+      },
     });
+
+    this.showTrajectory = true;
 
     this.currentLevelIndex = 0;
     this.level = null;
@@ -277,6 +282,11 @@ class Game {
     // Background Starfield
     this.starfield.render(ctx, this.elapsedTime);
 
+    if (this.state === 'MENU') {
+      this._renderMenuVista(ctx);
+      return;
+    }
+
     if (!this.level) return;
 
     // Gravity Wells & Planets
@@ -438,15 +448,72 @@ class Game {
     ctx.restore();
   }
 
+  _renderMenuVista(ctx) {
+    // Distant cosmic nebula / galaxy glows
+    const nebula1 = ctx.createRadialGradient(260, 180, 20, 260, 180, 340);
+    nebula1.addColorStop(0, 'rgba(114, 9, 183, 0.24)');
+    nebula1.addColorStop(0.5, 'rgba(67, 97, 238, 0.1)');
+    nebula1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = nebula1;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    const nebula2 = ctx.createRadialGradient(1040, 540, 20, 1040, 540, 360);
+    nebula2.addColorStop(0, 'rgba(76, 201, 240, 0.2)');
+    nebula2.addColorStop(0.5, 'rgba(247, 37, 133, 0.08)');
+    nebula2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = nebula2;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    // Decorative glowing planets
+    this._renderBody(ctx, {
+      x: 210,
+      y: 520,
+      radius: 82,
+      color: '#4361ee',
+      glow: 'rgba(67, 97, 238, 0.36)',
+      ring: true,
+    });
+
+    this._renderBody(ctx, {
+      x: 1060,
+      y: 210,
+      radius: 64,
+      color: '#f72585',
+      glow: 'rgba(247, 37, 133, 0.34)',
+      ring: false,
+    });
+
+    // Orbiting probe around the upper-right planet
+    const orbitAngle = this.elapsedTime * 0.7;
+    const px = 1060 + Math.cos(orbitAngle) * 125;
+    const py = 210 + Math.sin(orbitAngle) * 125;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(orbitAngle + Math.PI / 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#4cc9f0';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(11, 0);
+    ctx.lineTo(-8, -6);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-8, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   _renderSlingshot(ctx) {
     // Trajectory dots
-    for (let i = 0; i < this.trajectory.length; i++) {
-      const pt = this.trajectory[i];
-      const alpha = Math.max(0.1, 1 - i / this.trajectory.length);
-      ctx.fillStyle = `rgba(139, 233, 253, ${alpha.toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 2.6, 0, Math.PI * 2);
-      ctx.fill();
+    if (this.showTrajectory) {
+      for (let i = 0; i < this.trajectory.length; i++) {
+        const pt = this.trajectory[i];
+        const alpha = Math.max(0.1, 1 - i / this.trajectory.length);
+        ctx.fillStyle = `rgba(139, 233, 253, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Pull line

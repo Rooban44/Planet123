@@ -83,6 +83,12 @@ export class UIManager {
     this.levelsOverlay = document.getElementById('levels-overlay');
     this.levelsGrid = document.getElementById('levels-grid');
     this.resultOverlay = document.getElementById('result-overlay');
+    this.howToPlayOverlay = document.getElementById('how-to-play-overlay');
+    this.settingsOverlay = document.getElementById('settings-overlay');
+    this.exitOverlay = document.getElementById('exit-overlay');
+
+    this.settingSound = document.getElementById('setting-sound');
+    this.settingTrajectory = document.getElementById('setting-trajectory');
 
     this.resultBadge = document.getElementById('result-badge');
     this.resultTitle = document.getElementById('result-title');
@@ -150,6 +156,50 @@ export class UIManager {
     this.btnSound.addEventListener('click', () => {
       const muted = this.callbacks.onToggleSound();
       this.btnSound.textContent = muted ? '🔇' : '🔊';
+      this.settingSound.checked = !muted;
+    });
+
+    document.getElementById('btn-how-to-play').addEventListener('click', () => {
+      this.howToPlayOverlay.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-how-to-play').addEventListener('click', () => {
+      this.howToPlayOverlay.classList.add('hidden');
+    });
+
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      this.settingsOverlay.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-settings').addEventListener('click', () => {
+      this.settingsOverlay.classList.add('hidden');
+    });
+
+    this.settingSound.addEventListener('change', () => {
+      const muted = this.callbacks.onToggleSound();
+      this.btnSound.textContent = muted ? '🔇' : '🔊';
+    });
+
+    this.settingTrajectory.addEventListener('change', (e) => {
+      this.callbacks.onToggleTrajectory(e.target.checked);
+    });
+
+    document.getElementById('btn-clear-progress').addEventListener('click', () => {
+      this.progress = {};
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      this.settingsOverlay.classList.add('hidden');
+    });
+
+    document.getElementById('btn-exit').addEventListener('click', () => {
+      this.exitOverlay.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-return-menu').addEventListener('click', () => {
+      this.exitOverlay.classList.add('hidden');
     });
   }
 
@@ -172,6 +222,9 @@ export class UIManager {
     this.menuOverlay.classList.add('hidden');
     this.levelsOverlay.classList.add('hidden');
     this.resultOverlay.classList.add('hidden');
+    this.howToPlayOverlay.classList.add('hidden');
+    this.settingsOverlay.classList.add('hidden');
+    this.exitOverlay.classList.add('hidden');
   }
 
   renderLevelSelect(levels) {

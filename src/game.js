@@ -59,6 +59,7 @@ class Game {
     this.isDragging = false;
     this.dragPos = { x: 0, y: 0 };
     this.trajectory = [];
+    this.predictedCollision = null;
 
     this.lastTime = performance.now();
     this.elapsedTime = 0;
@@ -128,6 +129,7 @@ class Game {
       this.isDragging = false;
       const { vx, vy, powerRatio } = computeSlingshotVelocity(this.probe, this.dragPos);
       this.trajectory = [];
+      this.predictedCollision = null;
 
       if (powerRatio > 0.06) {
         this.probe.vx = vx;
@@ -161,9 +163,19 @@ class Game {
     const vel = computeSlingshotVelocity(this.probe, this.dragPos);
     if (vel.powerRatio > 0.06) {
       this.probe.angle = Math.atan2(vel.vy, vel.vx);
-      this.trajectory = predictTrajectory(this.probe, vel, this.level.bodies, PROBE_RADIUS);
+      const prediction = predictTrajectory(
+        this.probe,
+        vel,
+        this.level.bodies,
+        this.level.hazards,
+        this.level.goal,
+        PROBE_RADIUS
+      );
+      this.trajectory = prediction.points;
+      this.predictedCollision = prediction.collision;
     } else {
       this.trajectory = [];
+      this.predictedCollision = null;
     }
   }
 
@@ -709,13 +721,47 @@ class Game {
 
     // Trajectory dots
     if (this.showTrajectory && isReady) {
+      const hasDanger =
+        this.predictedCollision &&
+        (this.predictedCollision.type === 'body' || this.predictedCollision.type === 'hazard');
+      const hasGoal = this.predictedCollision && this.predictedCollision.type === 'goal';
+
       for (let i = 0; i < this.trajectory.length; i++) {
         const pt = this.trajectory[i];
-        const alpha = Math.max(0.1, 1 - i / this.trajectory.length);
-        ctx.fillStyle = `rgba(139, 233, 253, ${alpha.toFixed(2)})`;
+        const alpha = Math.max(0.12, 1 - i / this.trajectory.length);
+        ctx.fillStyle = hasDanger
+          ? `rgba(255, 77, 109, ${alpha.toFixed(2)})`
+          : hasGoal
+            ? `rgba(6, 214, 160, ${alpha.toFixed(2)})`
+            : `rgba(139, 233, 253, ${alpha.toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 2.6, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, 2.7, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // Predicted collision / target lock marker
+      if (this.predictedCollision) {
+        const c = this.predictedCollision;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        if (hasGoal) {
+          ctx.strokeStyle = '#06d6a0';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 12, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = '#ff4d6d';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 10, 0, Math.PI * 2);
+          ctx.moveTo(-5, -5);
+          ctx.lineTo(5, 5);
+          ctx.moveTo(5, -5);
+          ctx.lineTo(-5, 5);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
 

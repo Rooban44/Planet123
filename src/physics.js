@@ -124,16 +124,28 @@ export function computeSlingshotVelocity(anchor, dragPos) {
 }
 
 /**
- * Predicts the probe's future trajectory for the aiming preview.
+ * Predicts the probe's future trajectory for the aiming preview,
+ * using the exact same Velocity Verlet sub-stepping as live flight.
  * @param {{ x: number, y: number }} startPos
  * @param {{ vx: number, vy: number }} launchVel
  * @param {Array} bodies
+ * @param {Array} hazards
+ * @param {{ x: number, y: number, radius: number } | null} goal
  * @param {number} probeRadius
  * @param {number} steps
  * @param {number} dt
- * @returns {Array<{ x: number, y: number }>}
+ * @returns {{ points: Array<{ x: number, y: number }>, collision: { x: number, y: number, type: string } | null }}
  */
-export function predictTrajectory(startPos, launchVel, bodies, probeRadius = 8, steps = 55, dt = 0.032) {
+export function predictTrajectory(
+  startPos,
+  launchVel,
+  bodies,
+  hazards = [],
+  goal = null,
+  probeRadius = 9,
+  steps = 70,
+  dt = 0.028
+) {
   const sim = {
     x: startPos.x,
     y: startPos.y,
@@ -142,20 +154,51 @@ export function predictTrajectory(startPos, launchVel, bodies, probeRadius = 8, 
   };
 
   const points = [];
+  let collision = null;
+
   for (let i = 0; i < steps; i++) {
-    stepProbe(sim, bodies, dt, 2);
+    stepProbe(sim, bodies, dt, 4);
     points.push({ x: sim.x, y: sim.y });
 
-    // Stop prediction if it collides with a planet
-    let hit = false;
+    // Check Warp Gate lock
+    if (goal && checkCircleCollision(sim, probeRadius, goal, goal.radius)) {
+      collision = { x: sim.x, y: sim.y, type: 'goal' };
+      break;
+    }
+
+    // Check Planet / Black Hole collision
     for (const body of bodies) {
       if (checkCircleCollision(sim, probeRadius, body, body.radius)) {
-        hit = true;
+        collision = { x: sim.x, y: sim.y, type: 'body' };
         break;
       }
     }
-    if (hit) break;
+    if (collision) break;
+
+    // Check Space Obstacle collision
+    for (const hazard of hazards) {
+      if (hazard.type === 'barrier') {
+        if (
+          checkSegmentCircleCollision(
+            hazard.x1,
+            hazard.y1,
+            hazard.x2,
+            hazard.y2,
+            hazard.thickness,
+            sim,
+            probeRadius
+          )
+        ) {
+          collision = { x: sim.x, y: sim.y, type: 'hazard' };
+          break;
+        }
+      } else if (checkCircleCollision(sim, probeRadius, hazard, hazard.radius)) {
+        collision = { x: sim.x, y: sim.y, type: 'hazard' };
+        break;
+      }
+    }
+    if (collision) break;
   }
 
-  return points;
+  return { points, collision };
 }

@@ -1,0 +1,219 @@
+/**
+ * UI & Audio manager for Planetary Slingshot: Cosmic Journey.
+ */
+
+const STORAGE_KEY = 'planetary_slingshot_progress_v1';
+
+export class SoundFX {
+  constructor() {
+    this.muted = false;
+    this.ctx = null;
+  }
+
+  _ensureCtx() {
+    if (!this.ctx && typeof AudioContext !== 'undefined') {
+      this.ctx = new AudioContext();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+
+  playTone(freq, duration, type = 'sine', volume = 0.12, slideTo = null) {
+    if (this.muted) return;
+    this._ensureCtx();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) {
+      osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+    }
+
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  launch() {
+    this.playTone(220, 0.22, 'triangle', 0.14, 520);
+  }
+
+  star() {
+    this.playTone(660, 0.14, 'sine', 0.12, 990);
+  }
+
+  crash() {
+    this.playTone(150, 0.28, 'sawtooth', 0.14, 48);
+  }
+
+  win() {
+    this.playTone(440, 0.18, 'sine', 0.12, 554);
+    setTimeout(() => this.playTone(554, 0.18, 'sine', 0.12, 659), 110);
+    setTimeout(() => this.playTone(659, 0.3, 'sine', 0.14, 880), 220);
+  }
+}
+
+export class UIManager {
+  constructor(callbacks) {
+    this.callbacks = callbacks;
+    this.progress = this._loadProgress();
+
+    this.hud = document.getElementById('hud');
+    this.aimHint = document.getElementById('aim-hint');
+    this.hudLevel = document.getElementById('hud-level');
+    this.hudLevelName = document.getElementById('hud-level-name');
+    this.hudShots = document.getElementById('hud-shots');
+    this.hudStars = document.getElementById('hud-stars');
+
+    this.menuOverlay = document.getElementById('menu-overlay');
+    this.levelsOverlay = document.getElementById('levels-overlay');
+    this.levelsGrid = document.getElementById('levels-grid');
+    this.resultOverlay = document.getElementById('result-overlay');
+
+    this.resultBadge = document.getElementById('result-badge');
+    this.resultTitle = document.getElementById('result-title');
+    this.resultStars = document.getElementById('result-stars');
+    this.resultDesc = document.getElementById('result-desc');
+    this.btnNextLevel = document.getElementById('btn-next-level');
+    this.btnSound = document.getElementById('btn-sound');
+
+    this._bindEvents();
+  }
+
+  _loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  saveLevelStars(levelId, stars) {
+    const prev = this.progress[levelId] || 0;
+    if (stars > prev) {
+      this.progress[levelId] = stars;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.progress));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }
+
+  _bindEvents() {
+    document.getElementById('btn-play').addEventListener('click', () => {
+      this.hideAllOverlays();
+      this.callbacks.onStartGame();
+    });
+
+    document.getElementById('btn-menu-levels').addEventListener('click', () => {
+      this.showLevelSelect();
+    });
+
+    document.getElementById('btn-levels').addEventListener('click', () => {
+      this.showLevelSelect();
+    });
+
+    document.getElementById('btn-close-levels').addEventListener('click', () => {
+      this.levelsOverlay.classList.add('hidden');
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      this.callbacks.onResetLevel();
+    });
+
+    document.getElementById('btn-retry-level').addEventListener('click', () => {
+      this.resultOverlay.classList.add('hidden');
+      this.callbacks.onResetLevel();
+    });
+
+    this.btnNextLevel.addEventListener('click', () => {
+      this.resultOverlay.classList.add('hidden');
+      this.callbacks.onNextLevel();
+    });
+
+    this.btnSound.addEventListener('click', () => {
+      const muted = this.callbacks.onToggleSound();
+      this.btnSound.textContent = muted ? '🔇' : '🔊';
+    });
+  }
+
+  showHUD(visible) {
+    this.hud.classList.toggle('hidden', !visible);
+  }
+
+  showAimHint(visible) {
+    this.aimHint.classList.toggle('hidden', !visible);
+  }
+
+  updateHUD(levelIndex, totalLevels, levelName, shots, collectedStars) {
+    this.hudLevel.textContent = `${levelIndex + 1} / ${totalLevels}`;
+    this.hudLevelName.textContent = levelName;
+    this.hudShots.textContent = String(shots);
+    this.hudStars.textContent = `${collectedStars} / 3`;
+  }
+
+  hideAllOverlays() {
+    this.menuOverlay.classList.add('hidden');
+    this.levelsOverlay.classList.add('hidden');
+    this.resultOverlay.classList.add('hidden');
+  }
+
+  renderLevelSelect(levels) {
+    this.levelsGrid.innerHTML = '';
+    levels.forEach((lvl, idx) => {
+      const earned = this.progress[lvl.id] || 0;
+      const starStr = '★'.repeat(earned) + '☆'.repeat(3 - earned);
+
+      const card = document.createElement('div');
+      card.className = 'level-card';
+      card.innerHTML = `
+        <div class="level-card-num">SECTOR ${idx + 1}</div>
+        <div class="level-card-name">${lvl.name}</div>
+        <div class="level-card-stars">${starStr}</div>
+      `;
+      card.addEventListener('click', () => {
+        this.hideAllOverlays();
+        this.callbacks.onSelectLevel(idx);
+      });
+      this.levelsGrid.appendChild(card);
+    });
+  }
+
+  showLevelSelect() {
+    this.callbacks.onRequestLevelsList();
+    this.levelsOverlay.classList.remove('hidden');
+  }
+
+  showResult({ won, stars, hasNext, reason }) {
+    if (won) {
+      this.resultBadge.textContent = 'SECTOR CLEARED';
+      this.resultTitle.textContent = 'Warp Gate Reached!';
+      this.resultStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      this.resultDesc.textContent = reason || 'Smooth gravitational slingshot.';
+      this.btnNextLevel.classList.toggle('hidden', !hasNext);
+    } else {
+      this.resultBadge.textContent = 'PROBE LOST';
+      this.resultTitle.textContent = 'Signal Disconnected';
+      this.resultStars.textContent = '☆☆☆';
+      this.resultDesc.textContent = reason || 'Your probe was lost in deep space.';
+      this.btnNextLevel.classList.add('hidden');
+    }
+    this.resultOverlay.classList.remove('hidden');
+  }
+}

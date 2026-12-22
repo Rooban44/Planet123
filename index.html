@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Planetary Slingshot: Cosmic Journey</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas" aria-label="Planetary Slingshot: Cosmic Journey"></canvas>
+
+    <!-- Top HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">SECTOR</span>
+          <span id="hud-level" class="hud-value">1 / 6</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">NAME</span>
+          <span id="hud-level-name" class="hud-value">First Orbit</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">LAUNCHES</span>
+          <span id="hud-shots" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">STARS</span>
+          <span id="hud-stars" class="hud-value">0 / 3</span>
+        </div>
+        <button id="btn-reset" class="hud-btn" title="Reset Level (R)">↺ Reset</button>
+        <button id="btn-levels" class="hud-btn" title="Select Sector">☰ Sectors</button>
+        <button id="btn-sound" class="hud-btn" title="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Aiming Hint -->
+    <div id="aim-hint" class="aim-hint hidden">
+      Drag back from the probe to aim &amp; slingshot • Collect stars • Reach the Warp Gate
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <div id="menu-overlay" class="overlay">
+      <div class="modal-card">
+        <div class="badge">HTML5 CANVAS • GRAVITY PUZZLE</div>
+        <h1 class="game-title">Planetary Slingshot</h1>
+        <p class="game-subtitle">Cosmic Journey</p>
+        <p class="modal-desc">
+          Launch your probe across deep space using planetary gravity wells.
+          Curve around massive worlds, dodge hazards, collect cosmic stars, and enter the Warp Gate.
+        </p>
+        <div class="modal-actions">
+          <button id="btn-play" class="btn-primary">Launch Journey</button>
+          <button id="btn-menu-levels" class="btn-secondary">Select Sector</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Select Overlay -->
+    <div id="levels-overlay" class="overlay hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <h2>Select Cosmic Sector</h2>
+          <button id="btn-close-levels" class="btn-icon">✕</button>
+        </div>
+        <div id="levels-grid" class="levels-grid"></div>
+      </div>
+    </div>
+
+    <!-- Result Overlay (Win / Fail) -->
+    <div id="result-overlay" class="overlay hidden">
+      <div class="modal-card">
+        <div id="result-badge" class="badge">SECTOR CLEARED</div>
+        <h2 id="result-title">Warp Gate Reached!</h2>
+        <div id="result-stars" class="result-stars">★★★</div>
+        <p id="result-desc" class="modal-desc">Smooth gravitational slingshot.</p>
+        <div class="modal-actions">
+          <button id="btn-next-level" class="btn-primary">Next Sector →</button>
+          <button id="btn-retry-level" class="btn-secondary">↺ Replay</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Portrait Warning for Mobile -->
+    <div id="rotate-warning" class="rotate-warning">
+      <div class="rotate-icon">📱↻</div>
+      <p>Please rotate your device to <strong>landscape</strong> mode for the best cosmic journey.</p>
+    </div>
+  </div>
+
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,494 @@
+/**
+ * Main game loop, rendering, and state management for
+ * Planetary Slingshot: Cosmic Journey.
+ */
+
+import {
+  LOGICAL_WIDTH,
+  LOGICAL_HEIGHT,
+  stepProbe,
+  checkCircleCollision,
+  computeSlingshotVelocity,
+  predictTrajectory,
+} from './physics.js';
+import { Starfield, ParticleSystem } from './particles.js';
+import { LEVELS } from './levels.js';
+import { UIManager, SoundFX } from './ui.js';
+
+const PROBE_RADIUS = 9;
+const STAR_RADIUS = 14;
+const OUT_OF_BOUNDS_MARGIN = 140;
+
+class Game {
+  constructor() {
+    this.canvas = document.getElementById('game-canvas');
+    this.ctx = this.canvas.getContext('2d');
+
+    this.starfield = new Starfield(160);
+    this.particles = new ParticleSystem();
+    this.sound = new SoundFX();
+
+    this.ui = new UIManager({
+      onStartGame: () => this.loadLevel(0),
+      onResetLevel: () => this.loadLevel(this.currentLevelIndex),
+      onNextLevel: () => this.loadLevel(this.currentLevelIndex + 1),
+      onSelectLevel: (idx) => this.loadLevel(idx),
+      onRequestLevelsList: () => this.ui.renderLevelSelect(LEVELS),
+      onToggleSound: () => this.sound.toggleMute(),
+    });
+
+    this.currentLevelIndex = 0;
+    this.level = null;
+    this.state = 'MENU'; // MENU | AIMING | FLYING | WON | LOST
+    this.shots = 0;
+    this.collectedStars = 0;
+    this.stars = [];
+
+    this.probe = { x: 0, y: 0, vx: 0, vy: 0, angle: 0 };
+    this.isDragging = false;
+    this.dragPos = { x: 0, y: 0 };
+    this.trajectory = [];
+
+    this.lastTime = performance.now();
+    this.elapsedTime = 0;
+
+    this._resizeCanvas();
+    window.addEventListener('resize', () => this._resizeCanvas());
+    this._bindInput();
+
+    requestAnimationFrame((t) => this._loop(t));
+  }
+
+  _resizeCanvas() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const targetAspect = LOGICAL_WIDTH / LOGICAL_HEIGHT;
+    const windowAspect = vw / vh;
+
+    let displayW, displayH;
+    if (windowAspect > targetAspect) {
+      displayH = vh;
+      displayW = vh * targetAspect;
+    } else {
+      displayW = vw;
+      displayH = vw / targetAspect;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.style.width = `${Math.floor(displayW)}px`;
+    this.canvas.style.height = `${Math.floor(displayH)}px`;
+    this.canvas.width = Math.floor(LOGICAL_WIDTH * dpr);
+    this.canvas.height = Math.floor(LOGICAL_HEIGHT * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  _toLogicalCoords(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+      y: ((clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+    };
+  }
+
+  _bindInput() {
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.state !== 'AIMING') return;
+      const pos = this._toLogicalCoords(e.clientX, e.clientY);
+      const dist = Math.hypot(pos.x - this.probe.x, pos.y - this.probe.y);
+      if (dist <= 95) {
+        this.isDragging = true;
+        this.dragPos = pos;
+        this.canvas.setPointerCapture(e.pointerId);
+        this._updateAimPreview();
+      }
+    });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.isDragging || this.state !== 'AIMING') return;
+      this.dragPos = this._toLogicalCoords(e.clientX, e.clientY);
+      this._updateAimPreview();
+    });
+
+    const releaseSlingshot = () => {
+      if (!this.isDragging || this.state !== 'AIMING') return;
+      this.isDragging = false;
+      const { vx, vy, powerRatio } = computeSlingshotVelocity(this.probe, this.dragPos);
+      this.trajectory = [];
+
+      if (powerRatio > 0.06) {
+        this.probe.vx = vx;
+        this.probe.vy = vy;
+        this.probe.angle = Math.atan2(vy, vx);
+        this.shots += 1;
+        this.state = 'FLYING';
+        this.ui.showAimHint(false);
+        this.ui.updateHUD(
+          this.currentLevelIndex,
+          LEVELS.length,
+          this.level.name,
+          this.shots,
+          this.collectedStars
+        );
+        this.sound.launch();
+      }
+    };
+
+    this.canvas.addEventListener('pointerup', releaseSlingshot);
+    this.canvas.addEventListener('pointercancel', releaseSlingshot);
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.key === 'r' || e.key === 'R') && this.state !== 'MENU') {
+        this.loadLevel(this.currentLevelIndex);
+      }
+    });
+  }
+
+  _updateAimPreview() {
+    const vel = computeSlingshotVelocity(this.probe, this.dragPos);
+    if (vel.powerRatio > 0.06) {
+      this.probe.angle = Math.atan2(vel.vy, vel.vx);
+      this.trajectory = predictTrajectory(this.probe, vel, this.level.bodies, PROBE_RADIUS);
+    } else {
+      this.trajectory = [];
+    }
+  }
+
+  loadLevel(index) {
+    const safeIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
+    this.currentLevelIndex = safeIndex;
+    this.level = LEVELS[safeIndex];
+
+    this.state = 'AIMING';
+    this.shots = 0;
+    this.collectedStars = 0;
+    this.stars = this.level.stars.map((s) => ({ ...s, collected: false }));
+    this.particles.clear();
+    this.trajectory = [];
+    this.isDragging = false;
+
+    this.probe = {
+      x: this.level.spawn.x,
+      y: this.level.spawn.y,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+    };
+
+    this.ui.showHUD(true);
+    this.ui.showAimHint(true);
+    this.ui.updateHUD(
+      this.currentLevelIndex,
+      LEVELS.length,
+      this.level.name,
+      this.shots,
+      this.collectedStars
+    );
+  }
+
+  _update(dt) {
+    this.elapsedTime += dt;
+    this.particles.update(dt);
+
+    if (this.state !== 'FLYING') return;
+
+    stepProbe(this.probe, this.level.bodies, dt, 4);
+    this.probe.angle = Math.atan2(this.probe.vy, this.probe.vx);
+    this.particles.emitTrail(this.probe.x, this.probe.y, this.probe.vx, this.probe.vy);
+
+    // Check star collection
+    for (const star of this.stars) {
+      if (!star.collected && checkCircleCollision(this.probe, PROBE_RADIUS, star, STAR_RADIUS)) {
+        star.collected = true;
+        this.collectedStars += 1;
+        this.particles.emitBurst(star.x, star.y, 18, '#ffd166', 140);
+        this.sound.star();
+        this.ui.updateHUD(
+          this.currentLevelIndex,
+          LEVELS.length,
+          this.level.name,
+          this.shots,
+          this.collectedStars
+        );
+      }
+    }
+
+    // Check Warp Gate (Goal)
+    if (checkCircleCollision(this.probe, PROBE_RADIUS, this.level.goal, this.level.goal.radius)) {
+      this.state = 'WON';
+      this.particles.emitBurst(this.level.goal.x, this.level.goal.y, 36, '#4cc9f0', 210);
+      this.sound.win();
+      this.ui.saveLevelStars(this.level.id, this.collectedStars);
+      this.ui.showResult({
+        won: true,
+        stars: this.collectedStars,
+        hasNext: this.currentLevelIndex < LEVELS.length - 1,
+        reason: this.level.description,
+      });
+      return;
+    }
+
+    // Check Planet / Black Hole collisions
+    for (const body of this.level.bodies) {
+      if (checkCircleCollision(this.probe, PROBE_RADIUS, body, body.radius)) {
+        this._failLevel(
+          body.isBlackHole
+            ? 'Pulled past the event horizon!'
+            : 'Crashed into a planetary surface!'
+        );
+        return;
+      }
+    }
+
+    // Check Asteroid Hazard collisions
+    for (const hazard of this.level.hazards) {
+      if (checkCircleCollision(this.probe, PROBE_RADIUS, hazard, hazard.radius)) {
+        this._failLevel('Struck an asteroid hazard!');
+        return;
+      }
+    }
+
+    // Check Out of Bounds
+    if (
+      this.probe.x < -OUT_OF_BOUNDS_MARGIN ||
+      this.probe.x > LOGICAL_WIDTH + OUT_OF_BOUNDS_MARGIN ||
+      this.probe.y < -OUT_OF_BOUNDS_MARGIN ||
+      this.probe.y > LOGICAL_HEIGHT + OUT_OF_BOUNDS_MARGIN
+    ) {
+      this._failLevel('Your probe drifted beyond deep-space comms range.');
+    }
+  }
+
+  _failLevel(reason) {
+    this.state = 'LOST';
+    this.particles.emitBurst(this.probe.x, this.probe.y, 28, '#ff4d6d', 180);
+    this.sound.crash();
+    this.ui.showResult({
+      won: false,
+      stars: 0,
+      hasNext: false,
+      reason,
+    });
+  }
+
+  _render() {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    // Background Starfield
+    this.starfield.render(ctx, this.elapsedTime);
+
+    if (!this.level) return;
+
+    // Gravity Wells & Planets
+    for (const body of this.level.bodies) {
+      this._renderBody(ctx, body);
+    }
+
+    // Asteroid Hazards
+    for (const hazard of this.level.hazards) {
+      this._renderHazard(ctx, hazard);
+    }
+
+    // Collectible Stars
+    for (const star of this.stars) {
+      if (!star.collected) {
+        this._renderStar(ctx, star.x, star.y);
+      }
+    }
+
+    // Warp Gate
+    this._renderGoal(ctx, this.level.goal);
+
+    // Trajectory Preview & Slingshot Line
+    if (this.state === 'AIMING' && this.isDragging) {
+      this._renderSlingshot(ctx);
+    }
+
+    // Particles
+    this.particles.render(ctx);
+
+    // Probe
+    if (this.state !== 'LOST') {
+      this._renderProbe(ctx);
+    }
+  }
+
+  _renderBody(ctx, body) {
+    // Gravity well aura
+    const auraRadius = body.radius * (body.isBlackHole ? 3.2 : 2.3);
+    const aura = ctx.createRadialGradient(body.x, body.y, body.radius * 0.8, body.x, body.y, auraRadius);
+    aura.addColorStop(0, body.glow);
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(body.x, body.y, auraRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Planet body
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(body.x, body.y, body.radius, 0, Math.PI * 2);
+    if (body.isBlackHole) {
+      ctx.fillStyle = '#050508';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ff4d6d';
+      ctx.stroke();
+    } else {
+      const grad = ctx.createRadialGradient(
+        body.x - body.radius * 0.3,
+        body.y - body.radius * 0.3,
+        body.radius * 0.15,
+        body.x,
+        body.y,
+        body.radius
+      );
+      grad.addColorStop(0, '#ffffff44');
+      grad.addColorStop(0.35, body.color);
+      grad.addColorStop(1, '#080c1c');
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Optional planetary ring
+    if (body.ring) {
+      ctx.save();
+      ctx.translate(body.x, body.y);
+      ctx.rotate(-0.35);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, body.radius * 1.65, body.radius * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _renderHazard(ctx, hazard) {
+    ctx.save();
+    ctx.translate(hazard.x, hazard.y);
+    ctx.rotate(this.elapsedTime * 0.25);
+    ctx.fillStyle = '#5c677d';
+    ctx.strokeStyle = '#979dac';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const spikes = 7;
+    for (let i = 0; i < spikes; i++) {
+      const angle = (Math.PI * 2 * i) / spikes;
+      const r = hazard.radius * (i % 2 === 0 ? 1 : 0.78);
+      const px = Math.cos(angle) * r;
+      const py = Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _renderStar(ctx, x, y) {
+    const pulse = 1 + 0.12 * Math.sin(this.elapsedTime * 4);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(pulse, pulse);
+    ctx.rotate(this.elapsedTime * 0.8);
+    ctx.fillStyle = '#ffd166';
+    ctx.shadowColor = 'rgba(255, 209, 102, 0.8)';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const angle = (Math.PI * i) / 5;
+      const r = i % 2 === 0 ? STAR_RADIUS : STAR_RADIUS * 0.45;
+      const px = Math.cos(angle) * r;
+      const py = Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _renderGoal(ctx, goal) {
+    const pulse = 1 + 0.08 * Math.sin(this.elapsedTime * 3.5);
+    ctx.save();
+    ctx.translate(goal.x, goal.y);
+
+    // Outer glow
+    const grad = ctx.createRadialGradient(0, 0, goal.radius * 0.2, 0, 0, goal.radius * 1.6);
+    grad.addColorStop(0, 'rgba(76, 201, 240, 0.75)');
+    grad.addColorStop(0.6, 'rgba(114, 9, 183, 0.35)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, goal.radius * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating portal ring
+    ctx.rotate(this.elapsedTime * 1.8);
+    ctx.scale(pulse, pulse);
+    ctx.strokeStyle = '#4cc9f0';
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, goal.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _renderSlingshot(ctx) {
+    // Trajectory dots
+    for (let i = 0; i < this.trajectory.length; i++) {
+      const pt = this.trajectory[i];
+      const alpha = Math.max(0.1, 1 - i / this.trajectory.length);
+      ctx.fillStyle = `rgba(139, 233, 253, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pull line
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.75)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(this.probe.x, this.probe.y);
+    ctx.lineTo(this.dragPos.x, this.dragPos.y);
+    ctx.stroke();
+  }
+
+  _renderProbe(ctx) {
+    ctx.save();
+    ctx.translate(this.probe.x, this.probe.y);
+    ctx.rotate(this.probe.angle);
+
+    // Spacecraft triangle
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#4cc9f0';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(PROBE_RADIUS + 4, 0);
+    ctx.lineTo(-PROBE_RADIUS, -PROBE_RADIUS * 0.78);
+    ctx.lineTo(-PROBE_RADIUS * 0.55, 0);
+    ctx.lineTo(-PROBE_RADIUS, PROBE_RADIUS * 0.78);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _loop(now) {
+    const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+    this.lastTime = now;
+
+    this._update(dt);
+    this._render();
+
+    requestAnimationFrame((t) => this._loop(t));
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  new Game();
+});

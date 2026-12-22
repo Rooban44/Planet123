@@ -1,0 +1,197 @@
+/**
+ * Level definitions for Planetary Slingshot: Cosmic Journey.
+ * Logical coordinate space: 1280 x 720.
+ */
+
+export const LEVELS = [
+  {
+    id: 1,
+    name: 'First Orbit',
+    description: 'Use the planet’s gravity well to curve your probe into the Warp Gate.',
+    spawn: { x: 150, y: 520 },
+    goal: { x: 1110, y: 200, radius: 34 },
+    bodies: [
+      {
+        x: 640,
+        y: 370,
+        radius: 62,
+        mass: 52,
+        color: '#4895ef',
+        glow: 'rgba(72, 149, 239, 0.35)',
+        ring: false,
+      },
+    ],
+    hazards: [],
+    stars: [
+      { x: 420, y: 310 },
+      { x: 640, y: 230 },
+      { x: 890, y: 240 },
+    ],
+  },
+  {
+    id: 2,
+    name: 'Twin Worlds',
+    description: 'Thread the needle between two worlds for a clean S-curve slingshot.',
+    spawn: { x: 140, y: 360 },
+    goal: { x: 1130, y: 360, radius: 34 },
+    bodies: [
+      {
+        x: 470,
+        y: 230,
+        radius: 52,
+        mass: 44,
+        color: '#f77f00',
+        glow: 'rgba(247, 127, 0, 0.32)',
+        ring: false,
+      },
+      {
+        x: 810,
+        y: 490,
+        radius: 56,
+        mass: 48,
+        color: '#4cc9f0',
+        glow: 'rgba(76, 201, 240, 0.32)',
+        ring: true,
+      },
+    ],
+    hazards: [],
+    stars: [
+      { x: 470, y: 360 },
+      { x: 640, y: 360 },
+      { x: 810, y: 350 },
+    ],
+  },
+  {
+    id: 3,
+    name: 'Asteroid Belt',
+    description: 'Avoid the drifting rock hazards while riding the planetary pull.',
+    spawn: { x: 140, y: 560 },
+    goal: { x: 1130, y: 170, radius: 34 },
+    bodies: [
+      {
+        x: 610,
+        y: 400,
+        radius: 66,
+        mass: 58,
+        color: '#7209b7',
+        glow: 'rgba(114, 9, 183, 0.38)',
+        ring: true,
+      },
+    ],
+    hazards: [
+      { x: 370, y: 320, radius: 24 },
+      { x: 420, y: 240, radius: 18 },
+      { x: 860, y: 450, radius: 26 },
+      { x: 910, y: 370, radius: 20 },
+    ],
+    stars: [
+      { x: 450, y: 440 },
+      { x: 610, y: 260 },
+      { x: 900, y: 230 },
+    ],
+  },
+  {
+    id: 4,
+    name: 'Event Horizon',
+    description: 'A dense singularity bends space sharply. Don’t get pulled in!',
+    spawn: { x: 150, y: 200 },
+    goal: { x: 1120, y: 540, radius: 34 },
+    bodies: [
+      {
+        x: 640,
+        y: 360,
+        radius: 36,
+        mass: 85,
+        color: '#0b090a',
+        glow: 'rgba(255, 77, 109, 0.48)',
+        isBlackHole: true,
+      },
+    ],
+    hazards: [
+      { x: 420, y: 520, radius: 22 },
+      { x: 870, y: 200, radius: 22 },
+    ],
+    stars: [
+      { x: 490, y: 240 },
+      { x: 760, y: 310 },
+      { x: 890, y: 490 },
+    ],
+  },
+  {
+    id: 5,
+    name: 'Nebula Corridor',
+    description: 'Chain three gravity wells together to reach the distant Warp Gate.',
+    spawn: { x: 120, y: 360 },
+    goal: { x: 1150, y: 360, radius: 34 },
+    bodies: [
+      {
+        x: 380,
+        y: 500,
+        radius: 46,
+        mass: 38,
+        color: '#06d6a0',
+        glow: 'rgba(6, 214, 160, 0.32)',
+      },
+      {
+        x: 650,
+        y: 210,
+        radius: 52,
+        mass: 46,
+        color: '#ef476f',
+        glow: 'rgba(239, 71, 111, 0.32)',
+      },
+      {
+        x: 920,
+        y: 500,
+        radius: 48,
+        mass: 42,
+        color: '#118ab2',
+        glow: 'rgba(17, 138, 178, 0.34)',
+      },
+    ],
+    hazards: [
+      { x: 650, y: 450, radius: 22 },
+    ],
+    stars: [
+      { x: 380, y: 370 },
+      { x: 650, y: 330 },
+      { x: 920, y: 370 },
+    ],
+  },
+  {
+    id: 6,
+    name: 'Cosmic Finale',
+    description: 'Master the gravity wells and asteroid field to complete your journey.',
+    spawn: { x: 130, y: 580 },
+    goal: { x: 1140, y: 150, radius: 34 },
+    bodies: [
+      {
+        x: 420,
+        y: 270,
+        radius: 50,
+        mass: 44,
+        color: '#f72585',
+        glow: 'rgba(247, 37, 133, 0.34)',
+        ring: true,
+      },
+      {
+        x: 780,
+        y: 440,
+        radius: 58,
+        mass: 56,
+        color: '#4361ee',
+        glow: 'rgba(67, 97, 238, 0.36)',
+      },
+    ],
+    hazards: [
+      { x: 310, y: 450, radius: 20 },
+      { x: 600, y: 350, radius: 24 },
+      { x: 970, y: 260, radius: 22 },
+    ],
+    stars: [
+      { x: 320, y: 330 },
+      { x: 610, y: 230 },
+      { x: 920, y: 360 },
+    ],
+  },
+];

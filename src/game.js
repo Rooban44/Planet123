@@ -11,7 +11,7 @@ import {
   computeSlingshotVelocity,
   predictTrajectory,
 } from './physics.js';
-import { Starfield, ParticleSystem } from './particles.js';
+import { CosmicEnvironment, ParticleSystem } from './particles.js';
 import { LEVELS } from './levels.js';
 import { UIManager, SoundFX } from './ui.js';
 
@@ -24,9 +24,10 @@ class Game {
     this.canvas = document.getElementById('game-canvas');
     this.ctx = this.canvas.getContext('2d');
 
-    this.starfield = new Starfield(160);
+    this.cosmicEnv = new CosmicEnvironment();
     this.particles = new ParticleSystem();
     this.sound = new SoundFX();
+    this.pointerParallax = { x: 0, y: 0 };
 
     this.ui = new UIManager({
       onStartGame: () => this.loadLevel(0),
@@ -109,8 +110,11 @@ class Game {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
+      const pos = this._toLogicalCoords(e.clientX, e.clientY);
+      this.pointerParallax.x = (LOGICAL_WIDTH / 2 - pos.x) * 0.14;
+      this.pointerParallax.y = (LOGICAL_HEIGHT / 2 - pos.y) * 0.14;
       if (!this.isDragging || this.state !== 'AIMING') return;
-      this.dragPos = this._toLogicalCoords(e.clientX, e.clientY);
+      this.dragPos = pos;
       this._updateAimPreview();
     });
 
@@ -193,6 +197,16 @@ class Game {
   _update(dt) {
     this.elapsedTime += dt;
     this.particles.update(dt);
+
+    const targetPx =
+      this.state === 'FLYING'
+        ? (LOGICAL_WIDTH / 2 - this.probe.x) * 0.18
+        : this.pointerParallax.x;
+    const targetPy =
+      this.state === 'FLYING'
+        ? (LOGICAL_HEIGHT / 2 - this.probe.y) * 0.18
+        : this.pointerParallax.y;
+    this.cosmicEnv.update(dt, targetPx, targetPy);
 
     if (this.state !== 'FLYING') return;
 
@@ -279,8 +293,8 @@ class Game {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    // Background Starfield
-    this.starfield.render(ctx, this.elapsedTime);
+    // Multi-layer Parallax Cosmic Environment
+    this.cosmicEnv.render(ctx, this.elapsedTime);
 
     if (this.state === 'MENU') {
       this._renderMenuVista(ctx);

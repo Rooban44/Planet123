@@ -426,23 +426,126 @@ html, body {
 
 .levels-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
 }
 
 .level-card {
-  padding: 14px 16px;
+  padding: 16px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--glass-border);
-  border-radius: 14px;
+  border-radius: 16px;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .level-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   border-color: var(--accent);
   background: rgba(76, 201, 240, 0.1);
+  box-shadow: 0 10px 26px rgba(76, 201, 240, 0.16);
+}
+
+.level-card-locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.level-card-locked:hover {
+  transform: none;
+  border-color: var(--glass-border);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+}
+
+.level-preview {
+  position: relative;
+  height: 82px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 35% 50%, rgba(76, 201, 240, 0.14), rgba(5, 7, 17, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.preview-planet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 30% 30%, #ffffff55, var(--planet-color, #4cc9f0) 60%, #050711);
+  box-shadow: 0 0 16px var(--planet-color, #4cc9f0);
+}
+
+.preview-orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 1px dashed rgba(76, 201, 240, 0.45);
+  transform: translate(-50%, -50%);
+}
+
+.preview-beacon {
+  position: absolute;
+  right: 22%;
+  top: 28%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffd166;
+  box-shadow: 0 0 12px #ffd166;
+}
+
+.preview-lock {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 7, 17, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.level-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.level-difficulty {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(76, 201, 240, 0.14);
+  color: var(--accent);
+}
+
+.level-card-desc {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+  margin-bottom: 10px;
+}
+
+.level-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.level-card-score {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
 }
 
 .level-card-num {

@@ -498,7 +498,7 @@ class Game {
     this.ui.showAimHint(false);
     this.particles.emitVictory(this.probe.x, this.probe.y);
     this.sound.win();
-    this.ui.saveLevelStars(this.level.id, starsEarned);
+    this.ui.saveLevelResult(this.level.id, starsEarned, this.score);
     this.ui.showResult({
       won: true,
       stars: starsEarned,

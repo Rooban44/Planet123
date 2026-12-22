@@ -219,15 +219,20 @@ export class UIManager {
     }
   }
 
-  saveLevelStars(levelId, stars) {
-    const prev = this.progress[levelId] || 0;
-    if (stars > prev) {
-      this.progress[levelId] = stars;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.progress));
-      } catch {
-        // Ignore storage quota errors
-      }
+  saveLevelResult(levelId, stars, score = 0) {
+    const prev = this.progress[levelId] || { stars: 0, bestScore: 0, completed: false };
+    const prevStars = typeof prev === 'number' ? prev : prev.stars || 0;
+    const prevScore = typeof prev === 'number' ? 0 : prev.bestScore || 0;
+
+    this.progress[levelId] = {
+      stars: Math.max(prevStars, stars),
+      bestScore: Math.max(prevScore, score),
+      completed: true,
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.progress));
+    } catch {
+      // Ignore storage quota errors
     }
   }
 
@@ -386,21 +391,50 @@ export class UIManager {
 
   renderLevelSelect(levels) {
     this.levelsGrid.innerHTML = '';
-    levels.forEach((lvl, idx) => {
-      const earned = this.progress[lvl.id] || 0;
+    // Show the two playable featured levels (or all levels) with unlock progression
+    levels.slice(0, 2).forEach((lvl, idx) => {
+      const entry = this.progress[lvl.id];
+      const earned = typeof entry === 'number' ? entry : entry?.stars || 0;
+      const bestScore = typeof entry === 'number' ? 0 : entry?.bestScore || 0;
+      const completed = typeof entry === 'number' ? entry > 0 : Boolean(entry?.completed);
+
+      const prevEntry = idx > 0 ? this.progress[levels[idx - 1].id] : null;
+      const prevCompleted =
+        idx === 0 ||
+        (typeof prevEntry === 'number' ? prevEntry > 0 : Boolean(prevEntry?.completed));
+      const unlocked = prevCompleted;
+
       const starStr = '★'.repeat(earned) + '☆'.repeat(3 - earned);
+      const statusLabel = completed ? 'COMPLETED' : unlocked ? 'UNLOCKED' : 'LOCKED';
+      const primaryColor = lvl.bodies[0]?.color || '#4cc9f0';
 
       const card = document.createElement('div');
-      card.className = 'level-card';
+      card.className = `level-card ${unlocked ? '' : 'level-card-locked'}`;
       card.innerHTML = `
-        <div class="level-card-num">SECTOR ${idx + 1}</div>
+        <div class="level-preview" style="--planet-color: ${primaryColor}">
+          <div class="preview-orbit"></div>
+          <div class="preview-planet"></div>
+          <div class="preview-beacon"></div>
+          ${unlocked ? '' : '<div class="preview-lock">🔒</div>'}
+        </div>
+        <div class="level-card-top">
+          <span class="level-card-num">SECTOR ${idx + 1}</span>
+          <span class="level-difficulty">${lvl.difficulty || 'Standard'}</span>
+        </div>
         <div class="level-card-name">${lvl.name}</div>
-        <div class="level-card-stars">${starStr}</div>
+        <p class="level-card-desc">${lvl.description}</p>
+        <div class="level-card-footer">
+          <span class="level-card-stars">${starStr}</span>
+          <span class="level-card-score">${bestScore > 0 ? `BEST: ${bestScore}` : statusLabel}</span>
+        </div>
       `;
-      card.addEventListener('click', () => {
-        this.hideAllOverlays();
-        this.callbacks.onSelectLevel(idx);
-      });
+
+      if (unlocked) {
+        card.addEventListener('click', () => {
+          this.hideAllOverlays();
+          this.callbacks.onSelectLevel(idx);
+        });
+      }
       this.levelsGrid.appendChild(card);
     });
   }

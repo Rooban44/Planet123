@@ -7,6 +7,7 @@ export const LEVELS = [
   {
     id: 1,
     name: 'First Orbit',
+    difficulty: 'Beginner',
     description: 'Use the planet’s gravity well to curve your spacecraft into the Orbital Beacon.',
     isTutorial: true,
     completeOnBeacon: true,
@@ -34,6 +35,7 @@ export const LEVELS = [
   {
     id: 2,
     name: 'Dual Gravity Challenge',
+    difficulty: 'Intermediate',
     description: 'Thread both gravity wells with precision to collect both Orbital Beacons.',
     completeOnAllBeacons: true,
     spawn: { x: 130, y: 360 },

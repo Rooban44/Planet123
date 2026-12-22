@@ -80,6 +80,24 @@ export function checkCircleCollision(a, aRadius, b, bRadius) {
 }
 
 /**
+ * Checks collision between a line-segment barrier (with thickness) and a circle.
+ */
+export function checkSegmentCircleCollision(x1, y1, x2, y2, thickness, circle, radius) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  let t = 0;
+  if (lenSq > 0) {
+    t = Math.max(0, Math.min(1, ((circle.x - x1) * dx + (circle.y - y1) * dy) / lenSq));
+  }
+  const closestX = x1 + t * dx;
+  const closestY = y1 + t * dy;
+  const distSq = (circle.x - closestX) ** 2 + (circle.y - closestY) ** 2;
+  const hitRadius = radius + thickness * 0.5;
+  return distSq <= hitRadius * hitRadius;
+}
+
+/**
  * Computes the launch velocity vector from a slingshot drag-back gesture.
  * @param {{ x: number, y: number }} anchor
  * @param {{ x: number, y: number }} dragPos

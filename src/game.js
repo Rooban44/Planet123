@@ -8,6 +8,7 @@ import {
   LOGICAL_HEIGHT,
   stepProbe,
   checkCircleCollision,
+  checkSegmentCircleCollision,
   computeSlingshotVelocity,
   predictTrajectory,
   getInfluenceRadius,
@@ -51,6 +52,8 @@ class Game {
     this.collectedStars = 0;
     this.stars = [];
     this.beaconAnims = [];
+    this.impactAnims = [];
+    this.shakeTime = 0;
 
     this.probe = { x: 0, y: 0, vx: 0, vy: 0, angle: 0 };
     this.isDragging = false;
@@ -174,6 +177,8 @@ class Game {
     this.collectedStars = 0;
     this.stars = this.level.stars.map((s) => ({ ...s, collected: false }));
     this.beaconAnims = [];
+    this.impactAnims = [];
+    this.shakeTime = 0;
     this.particles.clear();
     this.trajectory = [];
     this.isDragging = false;
@@ -201,12 +206,21 @@ class Game {
     this.elapsedTime += dt;
     this.particles.update(dt);
 
-    // Update beacon collection animations
+    // Update beacon & impact animations
     for (let i = this.beaconAnims.length - 1; i >= 0; i--) {
       this.beaconAnims[i].life -= dt;
       if (this.beaconAnims[i].life <= 0) {
         this.beaconAnims.splice(i, 1);
       }
+    }
+    for (let i = this.impactAnims.length - 1; i >= 0; i--) {
+      this.impactAnims[i].life -= dt;
+      if (this.impactAnims[i].life <= 0) {
+        this.impactAnims.splice(i, 1);
+      }
+    }
+    if (this.shakeTime > 0) {
+      this.shakeTime = Math.max(0, this.shakeTime - dt);
     }
 
     const targetPx =
@@ -279,10 +293,31 @@ class Game {
       }
     }
 
-    // Check Asteroid Hazard collisions
+    // Check Space Obstacle collisions
     for (const hazard of this.level.hazards) {
-      if (checkCircleCollision(this.probe, PROBE_RADIUS, hazard, hazard.radius)) {
-        this._failLevel('Struck an asteroid hazard!');
+      if (hazard.type === 'barrier') {
+        if (
+          checkSegmentCircleCollision(
+            hazard.x1,
+            hazard.y1,
+            hazard.x2,
+            hazard.y2,
+            hazard.thickness,
+            this.probe,
+            PROBE_RADIUS
+          )
+        ) {
+          this._failLevel('Intercepted by a stationary energy barrier!');
+          return;
+        }
+      } else if (checkCircleCollision(this.probe, PROBE_RADIUS, hazard, hazard.radius)) {
+        const label =
+          hazard.type === 'debris'
+            ? 'Hit floating space debris!'
+            : hazard.type === 'rock'
+              ? 'Collided with a space rock!'
+              : 'Struck an asteroid hazard!';
+        this._failLevel(label);
         return;
       }
     }
@@ -300,7 +335,9 @@ class Game {
 
   _failLevel(reason) {
     this.state = 'LOST';
-    this.particles.emitBurst(this.probe.x, this.probe.y, 28, '#ff4d6d', 180);
+    this.shakeTime = 0.35;
+    this.impactAnims.push({ x: this.probe.x, y: this.probe.y, life: 0.5, maxLife: 0.5 });
+    this.particles.emitBurst(this.probe.x, this.probe.y, 32, '#ff4d6d', 210);
     this.sound.crash();
     this.ui.showResult({
       won: false,
@@ -314,15 +351,25 @@ class Game {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+    ctx.save();
+    if (this.shakeTime > 0) {
+      const mag = (this.shakeTime / 0.35) * 8;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
     // Multi-layer Parallax Cosmic Environment
     this.cosmicEnv.render(ctx, this.elapsedTime);
 
     if (this.state === 'MENU') {
       this._renderMenuVista(ctx);
+      ctx.restore();
       return;
     }
 
-    if (!this.level) return;
+    if (!this.level) {
+      ctx.restore();
+      return;
+    }
 
     // Gravity Wells & Planets
     for (const body of this.level.bodies) {
@@ -366,10 +413,26 @@ class Game {
     // Particles
     this.particles.render(ctx);
 
+    // Impact shockwave animations
+    for (const anim of this.impactAnims) {
+      const progress = 1 - anim.life / anim.maxLife;
+      const radius = 10 + progress * 46;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - progress);
+      ctx.strokeStyle = '#ff4d6d';
+      ctx.lineWidth = 4 * (1 - progress);
+      ctx.beginPath();
+      ctx.arc(anim.x, anim.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Probe
     if (this.state !== 'LOST') {
       this._renderProbe(ctx);
     }
+
+    ctx.restore();
   }
 
   _renderBody(ctx, body) {
@@ -436,14 +499,55 @@ class Game {
   }
 
   _renderHazard(ctx, hazard) {
+    if (hazard.type === 'barrier') {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.shadowColor = 'rgba(255, 77, 109, 0.85)';
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = '#ff4d6d';
+      ctx.lineWidth = hazard.thickness;
+      ctx.beginPath();
+      ctx.moveTo(hazard.x1, hazard.y1);
+      ctx.lineTo(hazard.x2, hazard.y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffd6e0';
+      ctx.lineWidth = hazard.thickness * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(hazard.x1, hazard.y1);
+      ctx.lineTo(hazard.x2, hazard.y2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     ctx.save();
     ctx.translate(hazard.x, hazard.y);
-    ctx.rotate(this.elapsedTime * 0.25);
-    ctx.fillStyle = '#5c677d';
-    ctx.strokeStyle = '#979dac';
+
+    if (hazard.type === 'debris') {
+      ctx.rotate(-this.elapsedTime * 0.55);
+      ctx.fillStyle = '#4a5759';
+      ctx.strokeStyle = '#ff9f1c';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-hazard.radius * 0.9, -hazard.radius * 0.4);
+      ctx.lineTo(hazard.radius * 0.8, -hazard.radius * 0.7);
+      ctx.lineTo(hazard.radius * 0.5, hazard.radius * 0.8);
+      ctx.lineTo(-hazard.radius * 0.6, hazard.radius * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // Asteroid or space rock
+    ctx.rotate(this.elapsedTime * (hazard.type === 'rock' ? 0.4 : 0.22));
+    ctx.fillStyle = hazard.type === 'rock' ? '#6c757d' : '#5c677d';
+    ctx.strokeStyle = '#adb5bd';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    const spikes = 7;
+    const spikes = hazard.type === 'rock' ? 6 : 8;
     for (let i = 0; i < spikes; i++) {
       const angle = (Math.PI * 2 * i) / spikes;
       const r = hazard.radius * (i % 2 === 0 ? 1 : 0.78);

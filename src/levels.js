@@ -79,10 +79,10 @@ export const LEVELS = [
       },
     ],
     hazards: [
-      { x: 370, y: 320, radius: 24 },
-      { x: 420, y: 240, radius: 18 },
-      { x: 860, y: 450, radius: 26 },
-      { x: 910, y: 370, radius: 20 },
+      { type: 'asteroid', x: 370, y: 310, radius: 24 },
+      { type: 'rock', x: 425, y: 225, radius: 16 },
+      { type: 'debris', x: 860, y: 465, radius: 22 },
+      { type: 'rock', x: 920, y: 365, radius: 17 },
     ],
     stars: [
       { x: 450, y: 440 },
@@ -108,8 +108,8 @@ export const LEVELS = [
       },
     ],
     hazards: [
-      { x: 420, y: 520, radius: 22 },
-      { x: 870, y: 200, radius: 22 },
+      { type: 'debris', x: 410, y: 525, radius: 22 },
+      { type: 'asteroid', x: 870, y: 195, radius: 22 },
     ],
     stars: [
       { x: 490, y: 240 },
@@ -150,7 +150,8 @@ export const LEVELS = [
       },
     ],
     hazards: [
-      { x: 650, y: 450, radius: 22 },
+      { type: 'barrier', x1: 650, y1: 420, x2: 650, y2: 590, thickness: 12 },
+      { type: 'debris', x: 490, y: 240, radius: 18 },
     ],
     stars: [
       { x: 380, y: 370 },
@@ -184,9 +185,9 @@ export const LEVELS = [
       },
     ],
     hazards: [
-      { x: 310, y: 450, radius: 20 },
-      { x: 600, y: 350, radius: 24 },
-      { x: 970, y: 260, radius: 22 },
+      { type: 'rock', x: 300, y: 465, radius: 19 },
+      { type: 'barrier', x1: 590, y1: 310, x2: 625, y2: 430, thickness: 12 },
+      { type: 'debris', x: 975, y: 255, radius: 22 },
     ],
     stars: [
       { x: 320, y: 330 },

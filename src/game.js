@@ -80,6 +80,9 @@ class Game {
 
     this._resizeCanvas();
     window.addEventListener('resize', () => this._resizeCanvas());
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => this._resizeCanvas(), 100);
+    });
     this._bindInput();
 
     requestAnimationFrame((t) => this._loop(t));

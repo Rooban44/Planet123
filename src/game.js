@@ -211,8 +211,17 @@ class Game {
     if (this.state !== 'FLYING') return;
 
     stepProbe(this.probe, this.level.bodies, dt, 4);
-    this.probe.angle = Math.atan2(this.probe.vy, this.probe.vx);
-    this.particles.emitTrail(this.probe.x, this.probe.y, this.probe.vx, this.probe.vy);
+    const targetAngle = Math.atan2(this.probe.vy, this.probe.vx);
+    // Smoothly interpolate angle toward velocity direction
+    let angleDiff = targetAngle - this.probe.angle;
+    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    this.probe.angle += angleDiff * Math.min(1, dt * 14);
+
+    // Emit engine particle trail from rear thruster
+    const exhaustX = this.probe.x - Math.cos(this.probe.angle) * (PROBE_RADIUS + 4);
+    const exhaustY = this.probe.y - Math.sin(this.probe.angle) * (PROBE_RADIUS + 4);
+    this.particles.emitTrail(exhaustX, exhaustY, this.probe.vx, this.probe.vy, '#4cc9f0');
 
     // Check star collection
     for (const star of this.stars) {
@@ -540,20 +549,78 @@ class Game {
   }
 
   _renderProbe(ctx) {
+    const speed = Math.hypot(this.probe.vx, this.probe.vy);
+    const isFlying = this.state === 'FLYING';
+    const flameScale = isFlying ? Math.min(1.5, 0.7 + speed / 420) : 0.35;
+    const flicker = 0.85 + 0.3 * Math.sin(this.elapsedTime * 38);
+
     ctx.save();
     ctx.translate(this.probe.x, this.probe.y);
     ctx.rotate(this.probe.angle);
 
-    // Spacecraft triangle
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = '#4cc9f0';
-    ctx.shadowBlur = 10;
+    // Animated twin engine flames
+    const flameLen = (12 + 10 * flameScale) * flicker;
+    const flameGrad = ctx.createLinearGradient(-10, 0, -10 - flameLen, 0);
+    flameGrad.addColorStop(0, '#ffffff');
+    flameGrad.addColorStop(0.35, '#4cc9f0');
+    flameGrad.addColorStop(1, 'rgba(67, 97, 238, 0)');
+
+    ctx.fillStyle = flameGrad;
+    for (const offsetY of [-4.5, 4.5]) {
+      ctx.beginPath();
+      ctx.moveTo(-8, offsetY - 2.6);
+      ctx.lineTo(-10 - flameLen, offsetY);
+      ctx.lineTo(-8, offsetY + 2.6);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Rear thruster nozzles
+    ctx.fillStyle = '#3a4664';
+    ctx.fillRect(-11, -7, 4, 4.5);
+    ctx.fillRect(-11, 2.5, 4, 4.5);
+
+    // Swept-wing futuristic hull
+    const hullGrad = ctx.createLinearGradient(-10, -12, 16, 12);
+    hullGrad.addColorStop(0, '#8d99ae');
+    hullGrad.addColorStop(0.5, '#edf2f4');
+    hullGrad.addColorStop(1, '#4cc9f0');
+
+    ctx.shadowColor = 'rgba(76, 201, 240, 0.65)';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = hullGrad;
     ctx.beginPath();
-    ctx.moveTo(PROBE_RADIUS + 4, 0);
-    ctx.lineTo(-PROBE_RADIUS, -PROBE_RADIUS * 0.78);
-    ctx.lineTo(-PROBE_RADIUS * 0.55, 0);
-    ctx.lineTo(-PROBE_RADIUS, PROBE_RADIUS * 0.78);
+    ctx.moveTo(16, 0);          // Nose cone
+    ctx.lineTo(3, -5.5);        // Forward fuselage
+    ctx.lineTo(-7, -13);        // Left swept wingtip
+    ctx.lineTo(-10, -7);        // Left wing root
+    ctx.lineTo(-7, 0);          // Rear center
+    ctx.lineTo(-10, 7);         // Right wing root
+    ctx.lineTo(-7, 13);         // Right swept wingtip
+    ctx.lineTo(3, 5.5);         // Forward fuselage
     ctx.closePath();
+    ctx.fill();
+
+    // Glowing cockpit canopy
+    ctx.shadowBlur = 0;
+    const canopyGrad = ctx.createLinearGradient(0, -3, 9, 3);
+    canopyGrad.addColorStop(0, '#00b4d8');
+    canopyGrad.addColorStop(1, '#caf0f8');
+    ctx.fillStyle = canopyGrad;
+    ctx.beginPath();
+    ctx.ellipse(4, 0, 5.5, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wingtip navigation lights
+    const pulse = 0.55 + 0.45 * Math.sin(this.elapsedTime * 8);
+    ctx.fillStyle = `rgba(247, 37, 133, ${pulse.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(-7, -12, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(76, 201, 240, ${pulse.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(-7, 12, 1.8, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

@@ -38,6 +38,8 @@ class Game {
       onSelectLevel: (idx) => this.loadLevel(idx),
       onRequestLevelsList: () => this.ui.renderLevelSelect(LEVELS),
       onToggleSound: () => this.sound.toggleMute(),
+      onMusicVolume: (v) => this.sound.setMusicVolume(v),
+      onSfxVolume: (v) => this.sound.setSfxVolume(v),
       onToggleTrajectory: (enabled) => {
         this.showTrajectory = enabled;
       },
@@ -154,6 +156,7 @@ class Game {
           this.stars.length
         );
         this.sound.launch();
+        this.sound.startEngine();
       }
     };
 
@@ -193,6 +196,8 @@ class Game {
     this.level = LEVELS[safeIndex];
 
     this.state = 'AIMING';
+    this.sound.stopEngine();
+    this.sound.startMusic('game');
     this.shots = 0;
     this.collectedStars = 0;
     this.stars = this.level.stars.map((s) => ({ ...s, collected: false }));
@@ -409,6 +414,7 @@ class Game {
 
   _winLevel(starsEarned) {
     this.state = 'WON';
+    this.sound.stopEngine();
     this.ui.showAimHint(false);
     this.particles.emitVictory(this.probe.x, this.probe.y);
     this.sound.win();
@@ -423,6 +429,7 @@ class Game {
 
   _failLevel(reason) {
     this.state = 'LOST';
+    this.sound.stopEngine();
     this.ui.showAimHint(false);
     this.shakeTime = 0.35;
     this.impactAnims.push({ x: this.probe.x, y: this.probe.y, life: 0.5, maxLife: 0.5 });

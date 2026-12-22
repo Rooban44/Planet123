@@ -7,24 +7,128 @@ const STORAGE_KEY = 'planetary_slingshot_progress_v1';
 export class SoundFX {
   constructor() {
     this.muted = false;
+    this.musicVolume = 0.35;
+    this.sfxVolume = 0.7;
     this.ctx = null;
+    this.musicGain = null;
+    this.sfxGain = null;
+    this.musicTimer = null;
+    this.musicMode = null;
+    this.engineOsc = null;
+    this.engineGain = null;
   }
 
   _ensureCtx() {
     if (!this.ctx && typeof AudioContext !== 'undefined') {
       this.ctx = new AudioContext();
+      this.musicGain = this.ctx.createGain();
+      this.sfxGain = this.ctx.createGain();
+      this.musicGain.gain.value = this.muted ? 0 : this.musicVolume;
+      this.sfxGain.gain.value = this.muted ? 0 : this.sfxVolume;
+      this.musicGain.connect(this.ctx.destination);
+      this.sfxGain.connect(this.ctx.destination);
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume();
     }
   }
 
+  setMusicVolume(val) {
+    this.musicVolume = Math.max(0, Math.min(1, val));
+    if (this.musicGain && !this.muted) {
+      this.musicGain.gain.setTargetAtTime(this.musicVolume, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  setSfxVolume(val) {
+    this.sfxVolume = Math.max(0, Math.min(1, val));
+    if (this.sfxGain && !this.muted) {
+      this.sfxGain.gain.setTargetAtTime(this.sfxVolume, this.ctx.currentTime, 0.05);
+    }
+  }
+
   toggleMute() {
     this.muted = !this.muted;
+    if (this.ctx) {
+      const now = this.ctx.currentTime;
+      this.musicGain.gain.setTargetAtTime(this.muted ? 0 : this.musicVolume, now, 0.04);
+      this.sfxGain.gain.setTargetAtTime(this.muted ? 0 : this.sfxVolume, now, 0.04);
+    }
     return this.muted;
   }
 
-  playTone(freq, duration, type = 'sine', volume = 0.12, slideTo = null) {
+  startMusic(mode = 'menu') {
+    if (this.musicMode === mode && this.musicTimer) return;
+    this.stopMusic();
+    this._ensureCtx();
+    if (!this.ctx) return;
+
+    this.musicMode = mode;
+    const notes =
+      mode === 'menu'
+        ? [220, 261.63, 329.63, 392, 329.63, 261.63] // Calm A-minor cosmic pad
+        : [196, 246.94, 293.66, 392, 329.63, 246.94]; // Focused G-major/minor pulse
+    let step = 0;
+
+    const playStep = () => {
+      if (!this.ctx || this.musicMode !== mode) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const noteGain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(notes[step % notes.length], now);
+      step += 1;
+
+      noteGain.gain.setValueAtTime(0.001, now);
+      noteGain.gain.linearRampToValueAtTime(0.14, now + 0.15);
+      noteGain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+
+      osc.connect(noteGain);
+      noteGain.connect(this.musicGain);
+      osc.start(now);
+      osc.stop(now + 1.15);
+    };
+
+    playStep();
+    this.musicTimer = setInterval(playStep, mode === 'menu' ? 950 : 750);
+  }
+
+  stopMusic() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    this.musicMode = null;
+  }
+
+  startEngine() {
+    this._ensureCtx();
+    if (!this.ctx || this.engineOsc) return;
+    const now = this.ctx.currentTime;
+    this.engineOsc = this.ctx.createOscillator();
+    this.engineGain = this.ctx.createGain();
+    this.engineOsc.type = 'triangle';
+    this.engineOsc.frequency.setValueAtTime(75, now);
+    this.engineGain.gain.setValueAtTime(0.05, now);
+    this.engineOsc.connect(this.engineGain);
+    this.engineGain.connect(this.sfxGain);
+    this.engineOsc.start(now);
+  }
+
+  stopEngine() {
+    if (this.engineOsc) {
+      try {
+        this.engineOsc.stop();
+        this.engineOsc.disconnect();
+      } catch {
+        // Ignore already stopped
+      }
+      this.engineOsc = null;
+      this.engineGain = null;
+    }
+  }
+
+  playTone(freq, duration, type = 'sine', volume = 0.16, slideTo = null) {
     if (this.muted) return;
     this._ensureCtx();
     if (!this.ctx) return;
@@ -43,7 +147,7 @@ export class SoundFX {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.sfxGain);
     osc.start(now);
     osc.stop(now + duration);
   }
@@ -88,6 +192,8 @@ export class UIManager {
     this.exitOverlay = document.getElementById('exit-overlay');
 
     this.settingSound = document.getElementById('setting-sound');
+    this.settingMusicVol = document.getElementById('setting-music-vol');
+    this.settingSfxVol = document.getElementById('setting-sfx-vol');
     this.settingTrajectory = document.getElementById('setting-trajectory');
 
     this.resultBadge = document.getElementById('result-badge');
@@ -178,6 +284,14 @@ export class UIManager {
     this.settingSound.addEventListener('change', () => {
       const muted = this.callbacks.onToggleSound();
       this.btnSound.textContent = muted ? '🔇' : '🔊';
+    });
+
+    this.settingMusicVol.addEventListener('input', (e) => {
+      this.callbacks.onMusicVolume(parseFloat(e.target.value));
+    });
+
+    this.settingSfxVol.addEventListener('input', (e) => {
+      this.callbacks.onSfxVolume(parseFloat(e.target.value));
     });
 
     this.settingTrajectory.addEventListener('change', (e) => {

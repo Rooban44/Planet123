@@ -539,8 +539,21 @@ class Game {
   }
 
   _renderSlingshot(ctx) {
+    const { vx, vy, powerRatio } = computeSlingshotVelocity(this.probe, this.dragPos);
+    const isReady = powerRatio > 0.06;
+
+    // Color shifts from cyan -> gold -> coral-pink as power increases
+    const powerColor =
+      !isReady
+        ? 'rgba(147, 167, 209, 0.45)'
+        : powerRatio < 0.55
+          ? '#4cc9f0'
+          : powerRatio < 0.85
+            ? '#ffd166'
+            : '#ff4d6d';
+
     // Trajectory dots
-    if (this.showTrajectory) {
+    if (this.showTrajectory && isReady) {
       for (let i = 0; i < this.trajectory.length; i++) {
         const pt = this.trajectory[i];
         const alpha = Math.max(0.1, 1 - i / this.trajectory.length);
@@ -551,13 +564,69 @@ class Game {
       }
     }
 
-    // Pull line
-    ctx.strokeStyle = 'rgba(255, 209, 102, 0.75)';
-    ctx.lineWidth = 2.5;
+    // Pull-back tension line
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
     ctx.beginPath();
     ctx.moveTo(this.probe.x, this.probe.y);
     ctx.lineTo(this.dragPos.x, this.dragPos.y);
     ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Power indicator arc around spacecraft
+    ctx.strokeStyle = powerColor;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(
+      this.probe.x,
+      this.probe.y,
+      24,
+      -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * powerRatio
+    );
+    ctx.stroke();
+
+    // Forward aiming arrow
+    if (isReady) {
+      const angle = Math.atan2(vy, vx);
+      const arrowLen = 36 + powerRatio * 74;
+      const tipX = this.probe.x + Math.cos(angle) * arrowLen;
+      const tipY = this.probe.y + Math.sin(angle) * arrowLen;
+
+      ctx.strokeStyle = powerColor;
+      ctx.fillStyle = powerColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(this.probe.x + Math.cos(angle) * 20, this.probe.y + Math.sin(angle) * 20);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      // Arrowhead
+      const headSize = 10;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(
+        tipX - headSize * Math.cos(angle - Math.PI / 6),
+        tipY - headSize * Math.sin(angle - Math.PI / 6)
+      );
+      ctx.lineTo(
+        tipX - headSize * Math.cos(angle + Math.PI / 6),
+        tipY - headSize * Math.sin(angle + Math.PI / 6)
+      );
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Power percentage label
+    ctx.fillStyle = powerColor;
+    ctx.font = '700 12px Segoe UI, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const pct = Math.round(powerRatio * 100);
+    ctx.fillText(isReady ? `${pct}%` : 'PULL', this.probe.x, this.probe.y - 32);
+
+    ctx.restore();
   }
 
   _renderProbe(ctx) {

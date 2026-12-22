@@ -195,6 +195,15 @@ class Game {
     this.shots = 0;
     this.collectedStars = 0;
     this.stars = this.level.stars.map((s) => ({ ...s, collected: false }));
+    this.hazards = this.level.hazards.map((h) => ({
+      ...h,
+      originX: h.x,
+      originY: h.y,
+      originX1: h.x1,
+      originY1: h.y1,
+      originX2: h.x2,
+      originY2: h.y2,
+    }));
     this.beaconAnims = [];
     this.impactAnims = [];
     this.shakeTime = 0;
@@ -259,6 +268,36 @@ class Game {
         ? (LOGICAL_HEIGHT / 2 - this.probe.y) * 0.18
         : this.pointerParallax.y;
     this.cosmicEnv.update(dt, targetPx, targetPy);
+
+    // Update dynamic hazards (even during aiming so players can time their launch)
+    if (this.hazards) {
+      for (const h of this.hazards) {
+        if (h.type === 'dangerZone') {
+          h.radius = h.baseRadius + Math.sin(this.elapsedTime * h.pulseSpeed) * h.pulseAmp;
+        }
+        if (h.motion) {
+          const t = this.elapsedTime * h.motion.speed + (h.motion.phase || 0);
+          if (h.motion.kind === 'oscillate') {
+            const offset = Math.sin(t) * h.motion.amp;
+            if (h.type === 'barrier') {
+              if (h.motion.axis === 'x') {
+                h.x1 = h.originX1 + offset;
+                h.x2 = h.originX2 + offset;
+              } else {
+                h.y1 = h.originY1 + offset;
+                h.y2 = h.originY2 + offset;
+              }
+            } else {
+              if (h.motion.axis === 'x') h.x = h.originX + offset;
+              else h.y = h.originY + offset;
+            }
+          } else if (h.motion.kind === 'orbit') {
+            h.x = h.motion.cx + Math.cos(t) * h.motion.rx;
+            h.y = h.motion.cy + Math.sin(t) * h.motion.ry;
+          }
+        }
+      }
+    }
 
     if (this.state !== 'FLYING') return;
 
@@ -326,7 +365,7 @@ class Game {
     }
 
     // Check Space Obstacle collisions
-    for (const hazard of this.level.hazards) {
+    for (const hazard of this.hazards) {
       if (hazard.type === 'barrier') {
         if (
           checkSegmentCircleCollision(
@@ -348,7 +387,9 @@ class Game {
             ? 'Hit floating space debris!'
             : hazard.type === 'rock'
               ? 'Collided with a space rock!'
-              : 'Struck an asteroid hazard!';
+              : hazard.type === 'dangerZone'
+                ? 'Entered a pulsating danger zone!'
+                : 'Struck an asteroid hazard!';
         this._failLevel(label);
         return;
       }
@@ -423,7 +464,7 @@ class Game {
     }
 
     // Asteroid Hazards
-    for (const hazard of this.level.hazards) {
+    for (const hazard of this.hazards) {
       this._renderHazard(ctx, hazard);
     }
 
@@ -547,6 +588,34 @@ class Game {
   }
 
   _renderHazard(ctx, hazard) {
+    if (hazard.type === 'dangerZone') {
+      const pulse = 0.55 + 0.45 * Math.sin(this.elapsedTime * 6);
+      ctx.save();
+      const grad = ctx.createRadialGradient(
+        hazard.x,
+        hazard.y,
+        hazard.radius * 0.2,
+        hazard.x,
+        hazard.y,
+        hazard.radius * 1.3
+      );
+      grad.addColorStop(0, `rgba(255, 77, 109, ${(0.45 * pulse).toFixed(2)})`);
+      grad.addColorStop(1, 'rgba(255, 77, 109, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(hazard.x, hazard.y, hazard.radius * 1.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(255, 77, 109, ${(0.65 + 0.3 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     if (hazard.type === 'barrier') {
       ctx.save();
       ctx.lineCap = 'round';

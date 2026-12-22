@@ -490,9 +490,18 @@ class Game {
 
   _winLevel(starsEarned) {
     this.state = 'WON';
+    const completionTime = Math.max(0.1, 60 - this.timeLeft);
     const timeBonus = Math.round(this.timeLeft * 15);
     const attemptBonus = Math.max(0, 500 - (this.shots - 1) * 150);
     this.score += timeBonus + attemptBonus;
+
+    const rating =
+      this.shots <= 1 && completionTime <= 18
+        ? 'S-RANK'
+        : this.shots <= 2
+          ? 'A-RANK'
+          : 'B-RANK';
+
     this._syncHUD();
     this.sound.stopEngine();
     this.ui.showAimHint(false);
@@ -503,7 +512,13 @@ class Game {
       won: true,
       stars: starsEarned,
       hasNext: this.currentLevelIndex < LEVELS.length - 1,
-      reason: `${this.level.description} (+${timeBonus} time, +${attemptBonus} efficiency)`,
+      reason: this.level.description,
+      score: this.score,
+      completionTime,
+      attempts: this.shots,
+      beacons: this.collectedStars,
+      totalBeacons: this.stars.length,
+      rating,
     });
   }
 

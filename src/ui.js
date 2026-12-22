@@ -204,7 +204,14 @@ export class UIManager {
     this.resultTitle = document.getElementById('result-title');
     this.resultStars = document.getElementById('result-stars');
     this.resultDesc = document.getElementById('result-desc');
+    this.resultStats = document.getElementById('result-stats');
+    this.statScore = document.getElementById('stat-score');
+    this.statTime = document.getElementById('stat-time');
+    this.statAttempts = document.getElementById('stat-attempts');
+    this.statBeacons = document.getElementById('stat-beacons');
+    this.statRating = document.getElementById('stat-rating');
     this.btnNextLevel = document.getElementById('btn-next-level');
+    this.btnRetryLevel = document.getElementById('btn-retry-level');
     this.btnSound = document.getElementById('btn-sound');
 
     this._bindEvents();
@@ -287,6 +294,14 @@ export class UIManager {
     this.btnNextLevel.addEventListener('click', () => {
       this.resultOverlay.classList.add('hidden');
       this.callbacks.onNextLevel();
+    });
+
+    document.getElementById('btn-result-menu').addEventListener('click', () => {
+      this.hideAllOverlays();
+      this.showHUD(false);
+      this.showAimHint(false);
+      this.menuOverlay.classList.remove('hidden');
+      this.callbacks.onReturnToMenu();
     });
 
     this.btnSound.addEventListener('click', () => {
@@ -444,19 +459,39 @@ export class UIManager {
     this.levelsOverlay.classList.remove('hidden');
   }
 
-  showResult({ won, stars, hasNext, reason }) {
+  showResult({
+    won,
+    stars,
+    hasNext,
+    reason,
+    score = 0,
+    completionTime = 0,
+    attempts = 0,
+    beacons = 0,
+    totalBeacons = 0,
+    rating = 'A-RANK',
+  }) {
     if (won) {
       this.resultBadge.textContent = 'SECTOR CLEARED';
-      this.resultTitle.textContent = 'Warp Gate Reached!';
+      this.resultTitle.textContent = 'Mission Complete!';
       this.resultStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       this.resultDesc.textContent = reason || 'Smooth gravitational slingshot.';
+      this.statScore.textContent = String(score);
+      this.statTime.textContent = `${completionTime.toFixed(1)}s`;
+      this.statAttempts.textContent = String(attempts);
+      this.statBeacons.textContent = `${beacons} / ${totalBeacons}`;
+      this.statRating.textContent = rating;
+      this.resultStats.classList.remove('hidden');
       this.btnNextLevel.classList.toggle('hidden', !hasNext);
+      this.btnRetryLevel.textContent = '↺ Replay';
     } else {
-      this.resultBadge.textContent = 'PROBE LOST';
+      this.resultBadge.textContent = 'GAME OVER';
       this.resultTitle.textContent = 'Signal Disconnected';
       this.resultStars.textContent = '☆☆☆';
-      this.resultDesc.textContent = reason || 'Your probe was lost in deep space.';
+      this.resultDesc.textContent = reason || 'Your spacecraft was lost in deep space.';
+      this.resultStats.classList.add('hidden');
       this.btnNextLevel.classList.add('hidden');
+      this.btnRetryLevel.textContent = '↺ Retry';
     }
     this.resultOverlay.classList.remove('hidden');
   }

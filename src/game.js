@@ -50,6 +50,7 @@ class Game {
     this.shots = 0;
     this.collectedStars = 0;
     this.stars = [];
+    this.beaconAnims = [];
 
     this.probe = { x: 0, y: 0, vx: 0, vy: 0, angle: 0 };
     this.isDragging = false;
@@ -172,6 +173,7 @@ class Game {
     this.shots = 0;
     this.collectedStars = 0;
     this.stars = this.level.stars.map((s) => ({ ...s, collected: false }));
+    this.beaconAnims = [];
     this.particles.clear();
     this.trajectory = [];
     this.isDragging = false;
@@ -199,6 +201,14 @@ class Game {
     this.elapsedTime += dt;
     this.particles.update(dt);
 
+    // Update beacon collection animations
+    for (let i = this.beaconAnims.length - 1; i >= 0; i--) {
+      this.beaconAnims[i].life -= dt;
+      if (this.beaconAnims[i].life <= 0) {
+        this.beaconAnims.splice(i, 1);
+      }
+    }
+
     const targetPx =
       this.state === 'FLYING'
         ? (LOGICAL_WIDTH / 2 - this.probe.x) * 0.18
@@ -224,12 +234,13 @@ class Game {
     const exhaustY = this.probe.y - Math.sin(this.probe.angle) * (PROBE_RADIUS + 4);
     this.particles.emitTrail(exhaustX, exhaustY, this.probe.vx, this.probe.vy, '#4cc9f0');
 
-    // Check star collection
+    // Check orbital beacon collection
     for (const star of this.stars) {
       if (!star.collected && checkCircleCollision(this.probe, PROBE_RADIUS, star, STAR_RADIUS)) {
         star.collected = true;
         this.collectedStars += 1;
-        this.particles.emitBurst(star.x, star.y, 18, '#ffd166', 140);
+        this.beaconAnims.push({ x: star.x, y: star.y, life: 0.45, maxLife: 0.45 });
+        this.particles.emitBurst(star.x, star.y, 24, '#ffd166', 165);
         this.sound.star();
         this.ui.updateHUD(
           this.currentLevelIndex,
@@ -323,11 +334,25 @@ class Game {
       this._renderHazard(ctx, hazard);
     }
 
-    // Collectible Stars
+    // Orbital Beacons
     for (const star of this.stars) {
       if (!star.collected) {
         this._renderStar(ctx, star.x, star.y);
       }
+    }
+
+    // Beacon collection shockwave animations
+    for (const anim of this.beaconAnims) {
+      const progress = 1 - anim.life / anim.maxLife;
+      const radius = STAR_RADIUS + progress * 34;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - progress);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 3 * (1 - progress);
+      ctx.beginPath();
+      ctx.arc(anim.x, anim.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Warp Gate
@@ -434,25 +459,51 @@ class Game {
   }
 
   _renderStar(ctx, x, y) {
-    const pulse = 1 + 0.12 * Math.sin(this.elapsedTime * 4);
+    const pulse = 1 + 0.14 * Math.sin(this.elapsedTime * 4.5);
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(pulse, pulse);
-    ctx.rotate(this.elapsedTime * 0.8);
-    ctx.fillStyle = '#ffd166';
-    ctx.shadowColor = 'rgba(255, 209, 102, 0.8)';
-    ctx.shadowBlur = 12;
+
+    // Outer pulsating glow
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, STAR_RADIUS * 2.1 * pulse);
+    glow.addColorStop(0, 'rgba(255, 209, 102, 0.7)');
+    glow.addColorStop(0.5, 'rgba(76, 201, 240, 0.25)');
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const angle = (Math.PI * i) / 5;
-      const r = i % 2 === 0 ? STAR_RADIUS : STAR_RADIUS * 0.45;
-      const px = Math.cos(angle) * r;
-      const py = Math.sin(angle) * r;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
+    ctx.arc(0, 0, STAR_RADIUS * 2.1 * pulse, 0, Math.PI * 2);
     ctx.fill();
+
+    // Outer rotating dashed orbital ring
+    ctx.save();
+    ctx.rotate(this.elapsedTime * 1.6);
+    ctx.strokeStyle = '#4cc9f0';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, STAR_RADIUS * 1.25, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Inner counter-rotating ring
+    ctx.save();
+    ctx.rotate(-this.elapsedTime * 2.2);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(0, 0, STAR_RADIUS * 0.85, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Glowing beacon core
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = '#fff3b0';
+    ctx.shadowColor = 'rgba(255, 209, 102, 0.95)';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 

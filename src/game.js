@@ -137,7 +137,13 @@ class Game {
         this.probe.angle = Math.atan2(vy, vx);
         this.shots += 1;
         this.state = 'FLYING';
-        this.ui.showAimHint(false);
+        if (this.level.isTutorial) {
+          this.ui.aimHint.textContent =
+            'Step 2/2: Watch the planet’s gravity curve your path toward the Orbital Beacon!';
+          this.ui.showAimHint(true);
+        } else {
+          this.ui.showAimHint(false);
+        }
         this.ui.updateHUD(
           this.currentLevelIndex,
           LEVELS.length,
@@ -204,6 +210,13 @@ class Game {
     };
 
     this.ui.showHUD(true);
+    if (this.level.isTutorial) {
+      this.ui.aimHint.textContent =
+        'Step 1/2: Drag back from the spacecraft to aim, then release to launch!';
+    } else {
+      this.ui.aimHint.textContent =
+        'Drag back from the probe to aim & slingshot • Collect beacons • Reach the Warp Gate';
+    }
     this.ui.showAimHint(true);
     this.ui.updateHUD(
       this.currentLevelIndex,
@@ -275,21 +288,21 @@ class Game {
           this.shots,
           this.collectedStars
         );
+
+        if (this.level.completeOnBeacon) {
+          this._winLevel(3);
+          return;
+        }
       }
     }
 
     // Check Warp Gate (Goal)
-    if (checkCircleCollision(this.probe, PROBE_RADIUS, this.level.goal, this.level.goal.radius)) {
-      this.state = 'WON';
+    if (
+      this.level.goal &&
+      checkCircleCollision(this.probe, PROBE_RADIUS, this.level.goal, this.level.goal.radius)
+    ) {
       this.particles.emitBurst(this.level.goal.x, this.level.goal.y, 36, '#4cc9f0', 210);
-      this.sound.win();
-      this.ui.saveLevelStars(this.level.id, this.collectedStars);
-      this.ui.showResult({
-        won: true,
-        stars: this.collectedStars,
-        hasNext: this.currentLevelIndex < LEVELS.length - 1,
-        reason: this.level.description,
-      });
+      this._winLevel(this.collectedStars);
       return;
     }
 
@@ -345,8 +358,22 @@ class Game {
     }
   }
 
+  _winLevel(starsEarned) {
+    this.state = 'WON';
+    this.ui.showAimHint(false);
+    this.sound.win();
+    this.ui.saveLevelStars(this.level.id, starsEarned);
+    this.ui.showResult({
+      won: true,
+      stars: starsEarned,
+      hasNext: this.currentLevelIndex < LEVELS.length - 1,
+      reason: this.level.description,
+    });
+  }
+
   _failLevel(reason) {
     this.state = 'LOST';
+    this.ui.showAimHint(false);
     this.shakeTime = 0.35;
     this.impactAnims.push({ x: this.probe.x, y: this.probe.y, life: 0.5, maxLife: 0.5 });
     this.particles.emitBurst(this.probe.x, this.probe.y, 32, '#ff4d6d', 210);
@@ -415,7 +442,9 @@ class Game {
     }
 
     // Warp Gate
-    this._renderGoal(ctx, this.level.goal);
+    if (this.level.goal) {
+      this._renderGoal(ctx, this.level.goal);
+    }
 
     // Trajectory Preview & Slingshot Line
     if (this.state === 'AIMING' && this.isDragging) {

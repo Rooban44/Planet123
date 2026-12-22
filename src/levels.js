@@ -7,25 +7,28 @@ export const LEVELS = [
   {
     id: 1,
     name: 'First Orbit',
-    description: 'Use the planet’s gravity well to curve your probe into the Warp Gate.',
-    spawn: { x: 150, y: 520 },
-    goal: { x: 1110, y: 200, radius: 34 },
+    description: 'Use the planet’s gravity well to curve your spacecraft into the Orbital Beacon.',
+    isTutorial: true,
+    completeOnBeacon: true,
+    spawn: { x: 150, y: 500 },
+    goal: null,
     bodies: [
       {
         x: 640,
         y: 370,
-        radius: 62,
+        radius: 60,
         mass: 52,
         color: '#4895ef',
         glow: 'rgba(72, 149, 239, 0.35)',
         ring: false,
       },
     ],
-    hazards: [],
+    hazards: [
+      { type: 'rock', x: 390, y: 560, radius: 18 },
+      { type: 'asteroid', x: 890, y: 510, radius: 22 },
+    ],
     stars: [
-      { x: 420, y: 310 },
-      { x: 640, y: 230 },
-      { x: 890, y: 240 },
+      { x: 1090, y: 220 },
     ],
   },
   {
